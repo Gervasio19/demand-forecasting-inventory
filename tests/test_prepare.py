@@ -76,3 +76,12 @@ def test_prepare_other_store_uses_its_state_snap(synth_cfg):
     expected = make_calendar()["snap_TX"].iloc[:N_DAYS].astype(bool).tolist()
     per_day = out.groupby("d", observed=True)["snap"].first().tolist()
     assert per_day == expected
+
+
+def test_validation_report_is_deterministic(synth_cfg):
+    prepare(synth_cfg)
+    first = synth_cfg.validation_report_path.read_bytes()
+    prepare(synth_cfg)
+    assert synth_cfg.validation_report_path.read_bytes() == first
+    text = first.decode("utf-8")
+    assert "Runtime" not in text and "memory" not in text.lower()

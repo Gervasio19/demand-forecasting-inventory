@@ -170,8 +170,11 @@ def format_summary(r: PrepareReport) -> str:
 
 
 def write_validation_report(r: PrepareReport, path: Path) -> None:
-    """Markdown report of aggregates only (safe to commit: no row-level M5 data)."""
-    mem = f"{r.peak_memory_mb:,.0f} MB" if r.peak_memory_mb is not None else "n/a"
+    """Markdown report of aggregates only (safe to commit: no row-level M5 data).
+
+    Deterministic by design: the same inputs give a byte-identical file, so a
+    re-run never creates a git diff. Runtime and memory go to the console only.
+    """
     expected_rows = r.n_items * r.n_days
     rows = [
         ("Rows", f"{r.n_rows:,}", f"== {expected_rows:,} ({r.n_items:,} x {r.n_days:,})", "✅"),
@@ -206,8 +209,6 @@ so this report is only ever written for a passing run.
 | Items launched after the first day | {r.n_items_launched_late:,} of {r.n_items:,} |
 | Zero-sales share among active rows | {r.zero_share_active:.2%} |
 | Output | `{r.output_path}` — {r.output_mb:.1f} MB (Parquet, zstd) |
-| Runtime | {r.runtime_s:.1f} s |
-| Peak memory (process RSS) | {mem} |
 """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
