@@ -147,3 +147,25 @@ def test_price_gap_after_launch_fails_hard(inputs):
     long = build_sales_long(wide, cal, gap, cfg.n_days)
     with pytest.raises(DataContractError, match=rf"3 active row\(s\) across 1 item\(s\).*{ITEMS[0]}"):
         check_active_prices(long)
+
+
+def test_price_lookup_ignores_out_of_scope_keys_and_rejects_duplicates(inputs, long):
+    cfg, cal, wide, prices = inputs
+    extra = pd.DataFrame(
+        {"store_id": "CA_1", "item_id": ["FOODS_9_999", ITEMS[0]], "wm_yr_wk": [11101, 11199], "sell_price": [9.0, 9.0]}
+    ).astype({"store_id": "category", "item_id": "category", "wm_yr_wk": "int16", "sell_price": "float32"})
+    noisy = pd.concat([prices.astype({"item_id": str}), extra.astype({"item_id": str})], ignore_index=True)
+    noisy["item_id"] = noisy["item_id"].astype("category")
+    pd.testing.assert_frame_equal(build_sales_long(wide, cal, noisy, cfg.n_days), long)
+
+    dup = pd.concat([prices, prices.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match="one row per"):
+        build_sales_long(wide, cal, dup, cfg.n_days)
+
+
+def test_build_does_not_mutate_inputs(inputs):
+    cfg, cal, wide, prices = inputs
+    before = [df.copy() for df in (cal, wide, prices)]
+    build_sales_long(wide, cal, prices, cfg.n_days)
+    for b, a in zip(before, (cal, wide, prices)):
+        pd.testing.assert_frame_equal(b, a)
