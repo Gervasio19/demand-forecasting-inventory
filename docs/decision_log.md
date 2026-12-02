@@ -54,3 +54,12 @@ Phase 2 (EDA & demand segmentation) — 2026-12-02.
 | D38 | Sales response to price changes measured against a **4-week pre-change baseline**, relative to no-change weeks | A week-over-week comparison is inflated by regression to the mean (changes often follow zero-sales weeks) |
 | D39 | Report a **dormant-days sensitivity** of the SBC classes (daily and weekly) but keep the primary classification on all days from first sale | Makes the dependence on off-shelf periods visible before Phase 3 decides on masking |
 | D40 | New pinned dependencies: duckdb, matplotlib, statsmodels (runtime); ipykernel, nbconvert, nbformat (notebooks). Lock file regenerated from a clean venv | SQL on Parquet (D11), figures (D29), HAC regressions (and ETS in Phase 3), reproducible notebook execution |
+
+Phase 2 closure — 2026-12-02.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D41 | **Dormant-day masking is part of the Phase 3 masking decision from the start**, alongside pre-launch rows, closure days and suspected stockouts | Dormant runs cover ~12 % of active open days and change the weekly class of 636 items; they behave like pre-launch zeros |
+| D42 | **No Pillow upgrade** in the shared development env. Committed PNGs are pixel-identical across environments; their bytes depend on the Pillow version (documented in README) | Avoid changing the shared env for byte-level reproducibility of images whose content is already identical |
+| D43 | **No automated notebook test**; the notebook is verified by the documented `nbconvert` command (fresh kernel, no timing metadata) | Executing it writes into `reports/figures/`; the logic it calls is already unit- and integration-tested in `src/` |
+| D44 | The SNAP effect is reported with an explicit **attribution assumption**: ~8 pp of the FOODS uplift is SNAP if the early-month payday effect is similar across categories | Month fixed effects cannot separate SNAP from paydays; the assumption is stated rather than hidden |

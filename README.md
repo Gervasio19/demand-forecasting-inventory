@@ -13,6 +13,18 @@ a store replenishment planner.
 *"For each product in store CA_1, how much should be ordered this week to hit a target service
 level at the lowest total inventory cost — and how much does a better forecast actually save?"*
 
+## Key findings so far (Phase 2, [details](reports/phase2_eda.md))
+
+- **Sparse at the day, smooth at the week:** 90 % of the 3,049 items are intermittent or lumpy at
+  daily resolution, 61 % are smooth at weekly resolution — the weekly class drives the safety-stock
+  distribution for the weekly (R = 7) review policy.
+- **SNAP is a food effect:** SNAP days lift FOODS by +11.9 % vs ~+4 % elsewhere, i.e. ~8 pp
+  attributable to SNAP if the early-month payday effect is similar across categories.
+- **Off-shelf periods matter more than stockouts:** suspected stockouts cover 1.1–2.5 % of active
+  days (depending on the detection threshold), but long "dormant" zero runs cover ~12 % and change the
+  weekly demand class of 636 items — how to mask them is a Phase 3 decision.
+- **Rule-based closure:** the store is closed every Dec 25 (5 days, zero sales) and is open every other day.
+
 ## Project structure
 
 ```
@@ -70,9 +82,13 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record
 one when adding a library. `requirements-lock.txt` is the full `pip freeze` of a clean venv built
 from it (Python 3.13, macOS) and pins every transitive package too; regenerate it after changing
 `requirements.txt` (fresh venv → `pip install -r requirements.txt` → `pip freeze --exclude-editable`,
-then keep the trailing `-e .`). Figures are pixel-identical across environments but byte-identical
-only with the same libraries (the PNG encoder comes from Pillow), so use the lock file to reproduce
-`reports/figures/` exactly.
+then keep the trailing `-e .`).
+
+**Figures and notebook.** The committed `reports/figures/phase2_*.png` are **pixel-identical across
+environments, but their bytes depend on the Pillow version** (the PNG encoder). They were generated with
+Pillow 11.3; the lock file pins Pillow 13.0, so re-running the notebook there may show binary diffs on the
+PNGs with no visual change. The notebook has **no automated test**: verify it with the `nbconvert`
+command in step 6, which must finish without errors and leave `notebooks/02_eda.ipynb` unchanged.
 
 `prepare` validates every input against the data contract, writes the long daily table
 (5,918,109 rows = 3,049 items × 1,941 days, ~17 MB Parquet) and a validation summary to
