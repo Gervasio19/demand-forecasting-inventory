@@ -70,7 +70,9 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record
 one when adding a library. `requirements-lock.txt` is the full `pip freeze` of a clean venv built
 from it (Python 3.13, macOS) and pins every transitive package too; regenerate it after changing
 `requirements.txt` (fresh venv → `pip install -r requirements.txt` → `pip freeze --exclude-editable`,
-then keep the trailing `-e .`).
+then keep the trailing `-e .`). Figures are pixel-identical across environments but byte-identical
+only with the same libraries (the PNG encoder comes from Pillow), so use the lock file to reproduce
+`reports/figures/` exactly.
 
 `prepare` validates every input against the data contract, writes the long daily table
 (5,918,109 rows = 3,049 items × 1,941 days, ~17 MB Parquet) and a validation summary to
