@@ -11,6 +11,7 @@ from dfio.data.validate import (
     DataContractError,
     check_active_prices,
     check_conservation,
+    check_inactive_no_sales,
     check_sales_long_contract,
     sales_long_schema,
     validate_frame,
@@ -169,3 +170,14 @@ def test_build_does_not_mutate_inputs(inputs):
     build_sales_long(wide, cal, prices, cfg.n_days)
     for b, a in zip(before, (cal, wide, prices)):
         pd.testing.assert_frame_equal(b, a)
+
+
+def test_day_misalignment_caught_by_inactive_check_not_conservation(inputs, long):
+    """Shift each series by one day: totals are unchanged, but the late item's
+    first priced-week sale lands on an inactive day."""
+    cfg = inputs[0]
+    shifted = long.copy()
+    shifted["sales"] = shifted.groupby("id", observed=True)["sales"].transform(lambda s: np.roll(s.to_numpy(), -1))
+    check_conservation(inputs[2], shifted, cfg.n_days)  # still passes
+    with pytest.raises(DataContractError, match="inactive row"):
+        check_inactive_no_sales(shifted)

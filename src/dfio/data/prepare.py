@@ -17,6 +17,7 @@ from dfio.data.validate import (
     calendar_schema,
     check_active_prices,
     check_conservation,
+    check_inactive_no_sales,
     check_sales_long_contract,
     sales_long_schema,
     sales_wide_schema,
@@ -92,6 +93,7 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     validate_frame(long, schema, "sales_long")
     check_sales_long_contract(long, cfg)
     check_active_prices(long)
+    check_inactive_no_sales(long)
     total_sales = check_conservation(wide, long, cfg.n_days)
     del wide, prices
     stats = _aggregate(long, cfg)
@@ -179,6 +181,7 @@ def write_validation_report(r: PrepareReport, path: Path) -> None:
         ("Total sales (conservation)", f"{r.total_sales:,}", "long == wide", "✅"),
         ("sell_price > 0 where present", f"min {r.price_min:.2f}, max {r.price_max:.2f}", "> 0", "✅"),
         ("Active rows without price", f"{r.n_active_missing_price:,}", "== 0 (fail hard otherwise)", "✅"),
+        ("Inactive rows with sales > 0", f"{r.n_inactive_rows_with_sales:,}", "== 0 (fail hard otherwise)", "✅"),
     ]
     table = "\n".join(f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows)
     text = f"""# Phase 1 — Data validation report
@@ -201,7 +204,6 @@ so this report is only ever written for a passing run.
 | Inactive rows (before first priced week) | {r.inactive_share:.2%} |
 | Items launched after the first day | {r.n_items_launched_late:,} of {r.n_items:,} |
 | Zero-sales share among active rows | {r.zero_share_active:.2%} |
-| Inactive rows with sales > 0 | {r.n_inactive_rows_with_sales:,} |
 | Output | `{r.output_path}` — {r.output_mb:.1f} MB (Parquet, zstd) |
 | Runtime | {r.runtime_s:.1f} s |
 | Peak memory (process RSS) | {mem} |

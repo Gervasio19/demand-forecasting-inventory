@@ -172,6 +172,24 @@ def check_active_prices(long: pd.DataFrame, n_samples: int = 10) -> None:
         )
 
 
+def check_inactive_no_sales(long: pd.DataFrame, n_samples: int = 10) -> None:
+    """An item cannot sell before it is on the shelf: inactive rows must have zero sales.
+
+    Besides the business rule, this partially detects day/date misalignment in the
+    reshape, which sales conservation cannot (a permutation preserves the total).
+    It only fires when misaligned sales land on pre-launch days.
+    """
+    bad = ~long["is_active"] & (long["sales"] > 0)
+    n_bad = int(bad.sum())
+    if n_bad:
+        counts = long.loc[bad, "item_id"].astype(str).value_counts()
+        sample = ", ".join(f"{i} ({n} rows)" for i, n in counts.head(n_samples).items())
+        raise DataContractError(
+            f"{n_bad:,} inactive row(s) across {len(counts)} item(s) have sales > 0 "
+            f"(sales before the first priced week, or misaligned days). Sample: {sample}."
+        )
+
+
 def check_conservation(sales_wide: pd.DataFrame, long: pd.DataFrame, n_days: int) -> int:
     """Total units sold must be identical before and after reshaping. Returns the total."""
     wide_total = int(sales_wide[day_columns(n_days)].to_numpy(dtype="int64").sum())
