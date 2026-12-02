@@ -95,9 +95,16 @@ def make_sell_prices() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["store_id", "item_id", "wm_yr_wk", "sell_price"])
 
 
-def write_config(root: Path) -> Path:
+def write_config(root: Path, absolute: bool = False) -> Path:
+    """Write a data.yaml for the fixture. ``absolute=True`` writes absolute paths so
+    the config works without a ``root`` override (as the CLI loads it)."""
+    base = f"{root.resolve()}/" if absolute else ""
     cfg = {
-        "paths": {"raw_dir": "data/raw", "interim_dir": "data/interim", "processed_dir": "data/processed"},
+        "paths": {
+            "raw_dir": f"{base}data/raw",
+            "interim_dir": f"{base}data/interim",
+            "processed_dir": f"{base}data/processed",
+        },
         "raw_files": {
             "calendar": "calendar.csv",
             "sell_prices": "sell_prices.csv",
@@ -110,7 +117,10 @@ def write_config(root: Path) -> Path:
             "first_date": "2011-01-29",
             "last_date": "2011-02-07",
         },
-        "outputs": {"sales_long": "ca1_sales_long.parquet"},
+        "outputs": {
+            "sales_long": "ca1_sales_long.parquet",
+            "validation_report": f"{base}reports/phase1_data_validation.md",
+        },
     }
     path = root / "data.yaml"
     path.write_text(yaml.safe_dump(cfg), encoding="utf-8")

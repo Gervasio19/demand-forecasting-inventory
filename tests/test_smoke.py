@@ -14,5 +14,5 @@ def test_cli_without_command_prints_help(capsys):
 
 
 def test_unimplemented_command_fails_loudly():
-    assert "prepare" in COMMANDS
-    assert main(["prepare"]) == 1
+    assert "backtest" in COMMANDS
+    assert main(["backtest"]) == 1

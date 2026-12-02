@@ -22,4 +22,5 @@ expected:
   last_date: "2016-05-22"
 
 outputs:
-  sales_long: ca1_sales_long.parquet
+  sales_long: ca1_sales_long.parquet                  # written to interim_dir
+  validation_report: reports/phase1_data_validation.md  # relative to repo root
