@@ -13,6 +13,7 @@ from dfio.data.validate import (
     calendar_schema,
     check_active_prices,
     check_conservation,
+    check_inactive_no_sales,
     sales_wide_schema,
     sell_prices_schema,
     validate_frame,
@@ -106,3 +107,12 @@ def test_unknown_event_type_is_rejected_not_dropped(synth_cfg):
     assert list(cal["event_name_1"].cat.categories) == list(cal["event_name_2"].cat.categories)
     with pytest.raises(DataContractError, match="event_type_2"):
         validate_frame(cal, calendar_schema(synth_cfg.n_days, synth_cfg.first_date), "calendar")
+
+
+def test_inactive_row_with_sales_raises():
+    long = pd.DataFrame(
+        {"item_id": ["A", "A", "B"], "is_active": [False, False, True], "sales": [0, 4, 7]}
+    )
+    with pytest.raises(DataContractError, match=r"1 inactive row\(s\) across 1 item\(s\).*A \(1 rows\)"):
+        check_inactive_no_sales(long)
+    check_inactive_no_sales(long.assign(sales=[0, 0, 7]))
