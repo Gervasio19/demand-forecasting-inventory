@@ -20,3 +20,10 @@ Phase 0 (Discovery) — closed 2026-12-02. Every assumption marked **[H]** is hy
 | D14 | App deployment decision deferred to Phase 9 | Depends on artifact size and Kaggle redistribution rules |
 | D15 | Raw M5 data is **never committed** | Kaggle competition rules forbid redistribution |
 | D16 | Prophet and deep learning excluded unless EDA gives a specific justification; ARIMA only on aggregated series | Unsuitable for intermittent daily SKU data |
+
+Phase 1 (Data acquisition & data contract) — 2026-12-02.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D17 | **pandera** is the validation framework: declarative schemas for every raw input (after store filtering) and for the output table, validated lazily (all failures collected) and re-raised as `DataContractError`. Cross-table / whole-table rules (sales conservation, row count, per-item day coverage, active rows without price) are plain functions in `dfio.data.validate` | Schemas double as documentation and are reusable in tests and later phases; a single-DataFrame schema cannot express invariants that compare two tables |
+| D18 | **Keep pre-launch rows** and add boolean **`is_active`** = True from the item's first week with a sell price onward. No rows are dropped. A missing price on an active row (post-launch gap) **fails the pipeline** — never silently filled. `is_active` is price-based and differs from the first-sale date used for the M5 RMSSE scale (needed in Phase 3, not added yet) | A missing price means "not on the shelf", so pre-launch zeros are not zero demand; keeping the rows preserves a rectangular panel while letting later phases mask them for intermittency, safety stock and metrics |
