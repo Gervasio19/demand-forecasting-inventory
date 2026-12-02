@@ -16,6 +16,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+pythonpath = ["tests"]  # makes tests/helpers.py importable
 markers = [
     "integration: runs on the real M5 files in data/raw/ (auto-skipped if absent)",
 ]
