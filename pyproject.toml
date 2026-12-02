@@ -20,3 +20,10 @@ pythonpath = ["tests"]  # makes tests/helpers.py importable
 markers = [
     "integration: runs on the real M5 files in data/raw/ (auto-skipped if absent)",
 ]
+# Warnings are errors in tests; only known third-party noise is ignored:
+# matplotlib 3.10 internals call pyparsing APIs deprecated in pyparsing >= 3.3.
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:matplotlib._fontconfig_pattern",
+    "ignore::DeprecationWarning:matplotlib._mathtext",
+]
