@@ -1,6 +1,7 @@
 # Runtime + dev dependencies, pinned at the Phase 1 closure gate (2026-12-02).
-# Verified with Python 3.13 on macOS. Direct dependencies only; later phases add
-# their own libraries (e.g. duckdb, statsmodels, lightgbm, streamlit) when needed.
+# Verified with Python 3.13 on macOS. Direct dependencies only; the full transitive
+# lock is requirements-lock.txt (regenerate it whenever this file changes).
+# Later phases add their own libraries (e.g. duckdb, statsmodels, lightgbm, streamlit).
 
 pandas==2.3.1
 pyarrow==25.0.1
