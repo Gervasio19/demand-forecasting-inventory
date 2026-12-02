@@ -2,7 +2,8 @@
 
 Scope: 3,049 items × 1,941 days (2011-01-29 → 2016-05-22), Phase 1 table `data/interim/ca1_sales_long.parquet`
 (unchanged). Reproduce: `python -m dfio segment` (tables) and
-`jupyter nbconvert --to notebook --execute --inplace notebooks/02_eda.ipynb` (tables + figures).
+`jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb`
+(tables + figures).
 Logic: `src/dfio/analysis/`. Parameters: `configs/segment.yaml`. Decisions: D25–D40 in
 [`docs/decision_log.md`](../docs/decision_log.md).
 
@@ -14,13 +15,13 @@ All effects below are **associations** estimated from observational sales data, 
 |---|---|---|
 | 1 | Weekday pattern is strong and multiplicative: weekend peak +25–34 % vs the average day (HOBBIES Sunday only +11 %), Tue–Thu −10 to −20 %; HOBBIES peaks Saturday, the others Sunday | **Phase 3/5:** seasonal-naive baseline with a 7-day season; weekday × category features |
 | 2 | Trend differs by category: HOBBIES +49 % and HOUSEHOLD +59 % (2012 → 2015 weekly mean), FOODS flat with level shifts | **Phase 3:** rolling-origin backtest with origins in several years; **Phase 5:** recent-level features |
-| 3 | SNAP days: FOODS **+11.9 %** (95 % CI 10.7–13.1), HOBBIES +3.7 %, HOUSEHOLD +4.7 % | **Phase 5:** `snap` feature interacted with category |
+| 3 | SNAP days: FOODS **+11.9 %** (95 % CI 10.7–13.1), HOBBIES +3.7 %, HOUSEHOLD +4.7 %. SNAP buys only food, so **~8 pp** of the FOODS uplift is attributable to SNAP if the early-month payday effect is similar across categories | **Phase 5:** `snap` feature interacted with category |
 | 4 | Event types are mostly neutral or **negative** (Cultural −10 to −15 %); the 3 days *before* an event are +2–5 % | **Phase 5:** event name/type plus pre-event lead features, not one "event" flag |
 | 5 | The store is closed every Dec 25 (5 days, total sales 0); no other closure | **Phase 3/5/7:** predict 0 by rule; drop from training, metrics and σ; simulator treats it as a non-selling day |
 | 6 | At daily resolution 90 % of items are intermittent or lumpy; at weekly resolution 61 % are smooth | **Phase 3:** Croston/SBA/TSB baselines, zero-safe metrics; **Phase 6:** weekly class picks the safety-stock distribution |
 | 7 | Aggregation removes noise: median CV 1.51 (item) → 0.20 (store), zero share 58 % → 0 % | **Phase 5:** a global model pooling SKUs; store/category accuracy says nothing about SKU accuracy |
 | 8 | Revenue is only moderately concentrated: class A = 41 % of items (80 % of 52-week revenue), C = 28.5 % of items (5 %) | **Phase 6/8:** service targets by ABC class; the long tail cannot be ignored in the budget |
-| 9 | Suspected stockouts cover **1.6 %** of active open days (FOODS 2.0 %); **dormant** zero runs (> 28 days) cover **12.2 %** | **Phase 3:** decide masking of dormant days in targets/metrics; stockout flag is not a model feature |
+| 9 | Suspected stockouts cover **1.1–2.5 %** of active open days across α = 1e-5…1e-3 (1.6 % at α = 1e-4; FOODS 2.0 %); **dormant** zero runs (> 28 days) cover **12.2 %**, robust to α (11.7–12.7 %) | **Phase 3:** decide masking of dormant days in targets/metrics; stockout flag is not a model feature |
 | 10 | Excluding dormant days changes the class of 193 items (daily) and **636 items (weekly)** | **Phase 3/6:** class labels are sensitive to off-shelf periods; re-derive after the Phase 3 masking decision |
 | 11 | HOBBIES and HOUSEHOLD have more zeros than FOODS (median zero share 73 % / 65 % vs 49 % on active days): clearly more, not "far" more | **Phase 5/6:** category matters, but the SBC class is the better sparsity descriptor |
 | 12 | Prices change rarely (median item: 0.2–0.5 changes/year) and by small steps (median ±6–8 %); FOODS shows the expected response (cuts > 10 %: +31 % vs no-change weeks), HOBBIES/HOUSEHOLD are noisy | **Phase 5:** relative-price features; **Phase 6:** price is piecewise constant |
@@ -71,9 +72,14 @@ Newey–West (HAC) standard errors, **max lags = 14** (`configs/segment.yaml: up
 | Sporting (16) | −3.4 % [−7.7, 1.1] | −10.0 % [−18.2, −1.0] | −7.9 % [−15.1, −0.2] |
 | pre-event (407) | +4.6 % [2.9, 6.4] | +2.6 % [−0.1, 5.3] | +2.3 % [0.8, 3.8] |
 
-SNAP days are always the 1st–10th of the month, so the month fixed effects cannot separate SNAP from
-an early-month payday effect; the FOODS-vs-others contrast (SNAP only buys food) supports a real SNAP
-component.
+**SNAP vs payday.** SNAP days are always the 1st–10th of the month, so the year-month fixed effects
+cannot separate SNAP from an early-month payday effect: the SNAP coefficient captures both. The
+category contrast separates them under one assumption. SNAP benefits can only buy **food**, so in
+HOBBIES and HOUSEHOLD the coefficient (+3.7 %, +4.7 %; ~+4 % on average) is essentially the payday
+effect. **If the payday effect is similar across categories**, the FOODS excess over the others,
+11.9 % − ~4 % ≈ **8 percentage points**, is attributable to SNAP itself. The assumption is untestable
+with sales data alone (paydays might lift food more than non-food), so 8 pp is an estimate, not a
+measurement.
 
 **Implication for Phase 5:** `snap` × category feature; event features by name or type with pre-event
 leads; expect events to lower as often as raise demand.
@@ -162,8 +168,11 @@ Stockout and dormant days as a share of **active open days**:
 | **1e-4** | 11,352 | 5,786 | 74,673 | 580,335 | **1.6 %** | 67 |
 | 1e-5 | 8,911 | 3,683 | 51,487 | 560,155 | 1.1 % | 7 |
 
-Stockout days roughly halve per 10× stricter α while dormant days barely move: long gaps are flagged at
-any α, short runs are the uncertain part. The independence assumption understates long zero runs, so
+**The stockout-day rate is a range, not a point: 1.1–2.5 % of active open days** across α = 1e-5…1e-3
+(1.6 % at the chosen α = 1e-4). Stockout days fall by about a third per 10× stricter α (−38 % from
+1e-3 to 1e-4, −31 % from 1e-4 to 1e-5; ×2.3 across the range). **Dormant days are robust to α**
+(560k–606k, i.e. 11.7–12.7 % of active open days, within ±5 % of the α = 1e-4 value): long gaps are
+flagged at any α; short runs are the uncertain part. The independence assumption understates long zero runs, so
 the detector leans towards over-flagging; slow movers are almost never flagged (low power).
 
 ![examples](figures/phase2_09_stockout_examples.png)
