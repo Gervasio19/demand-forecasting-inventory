@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 1 — Data acquisition & data contract (validated CA_1 long table). Next: Phase 2 — EDA & demand segmentation.
+> **Status:** ✅ Phase 2 — EDA & demand segmentation ([findings](reports/phase2_eda.md)). Next: Phase 3 — evaluation harness + baselines.
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -60,6 +60,10 @@ pytest
 
 # 5. Run the pipeline
 python -m dfio prepare             # Phase 1: validate raw files -> data/interim/ca1_sales_long.parquet
+python -m dfio segment             # Phase 2: closure days, stockout runs, item segments -> data/processed/
+
+# 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
 ```
 
 **Dependency files.** `requirements.txt` lists the direct dependencies with exact pins — edit this
@@ -79,7 +83,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 |---|---|---|
 | 0 | Discovery & requirements | ✅ |
 | 1 | Data acquisition & data contract | ✅ |
-| 2 | EDA & demand segmentation | ⏳ |
+| 2 | EDA & demand segmentation | ✅ |
 | 3 | Evaluation harness + baselines | ⏳ |
 | 4 | Thin end-to-end vertical slice | ⏳ |
 | 5 | ML forecasting (LightGBM, quantiles) | ⏳ |

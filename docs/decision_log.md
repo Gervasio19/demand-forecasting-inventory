@@ -33,3 +33,24 @@ Phase 1 (Data acquisition & data contract) — 2026-12-02.
 | D22 | The committed validation report holds **deterministic values only**; runtime and peak memory are printed to the console | Re-running `prepare` must not create git diffs |
 | D23 | Real-data integration test **runs by default** under `pytest` (marker `integration`), auto-skipped when `data/raw/` is incomplete | The contract on real data is checked on every full test run without breaking CI or fresh clones |
 | D24 | Two dependency files: **`requirements.txt`** = direct deps with exact pins (edited by hand); **`requirements-lock.txt`** = full `pip freeze` of a clean venv (incl. transitive) | Readable intent plus exact reproducibility; verified by a fresh clone + clean venv run on 2026-12-02 |
+
+Phase 2 (EDA & demand segmentation) — 2026-12-02.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D25 | Commit ~10 selected PNG figures to `reports/figures/phase2_*.png` (`.gitignore` admits only that pattern) | The report must render on GitHub without running anything |
+| D26 | Commit `notebooks/02_eda.ipynb` **with outputs**, kept lean: logic in `src/dfio/analysis/`, figures linked as images (not embedded), executed with `--ExecutePreprocessor.record_timing=False` | Readable narrative, small diffs, byte-identical reruns |
+| D27 | Suspected stockouts are **flagged only** (`stockout_runs.parquet`); sales are never modified. Treatment decided in Phase 3 | Detection from sales alone is uncertain; keep raw data and the decision separate |
+| D28 | Syntetos–Boylan cut-offs **ADI = 1.32, CV² = 0.49**, measured from each item's **first non-zero sale** | Standard cut-offs; pre-launch and pre-first-sale zeros are not demand |
+| D29 | **matplotlib** for static report figures; plotly reserved for the app | Deterministic PNGs for the repo; interactivity belongs in Phase 9 |
+| D30 | Closure days are **data-driven**: store-day total < 5 % of the median store-day total. Stored as `data/processed/closure_days.parquet`; the Phase 1 table is not modified | Found exactly the 5 Christmas days (total 0); next-lowest day is ~50 % of median, so the rule separates cleanly |
+| D31 | SBC at **two resolutions**: daily (baseline selection, evaluation slices; closure days excluded) and **weekly** on full Walmart weeks, starting at the first full week after first sale, final 2-day week dropped (safety-stock distribution). ADI is count-based (periods / non-zero periods) | The R = 7 policy cares about weekly demand; partial weeks would bias weekly totals down |
+| D32 | Class **"insufficient"** when < 10 non-zero periods or a window < 56 days (daily) / < 8 weeks (weekly); kept as a safeguard | CV² is unreliable with few observations; 0 items are affected in CA_1 |
+| D33 | CV² uses the **population variance (ddof = 0)** of non-zero sizes; undefined (null) with < 2 non-zero periods | Matches the usual SBC definition; a single size has no dispersion |
+| D34 | Stockout detector: zero runs after first sale on open days (closures neither split nor lengthen a run); **empirical p0** from the 91 open days before the run (Laplace-smoothed, ≥ 28 days of history); flag when **p0^k < α = 1e-4** | Empirical p0 respects over-dispersion (Poisson over-flags lumpy items). With ~674k tested runs, α = 1e-4 implies ≤ ~67 false runs under independence (< 1 % of flags); Bonferroni (~7e-8) would remove almost all power. α sensitivity (1e-3/1e-5) is reported |
+| D35 | Flagged runs **≤ 28 days = stockout**, **> 28 days = dormant** (likely off-shelf, seasonal or delisted) | A weekly-replenished store is unlikely to be out of stock > 4 weeks; most flagged days are in runs > 56 days |
+| D36 | **ABC on revenue (price × units) of the last 52 full weeks**, cuts 80 % / 95 % cumulative; the item crossing a cut takes the higher class; ties by item id | Reflects the current assortment; late launches are not penalised |
+| D37 | Event/SNAP effects estimated per category by OLS on log units with weekday and year-month fixed effects, event-type and 3-day pre-event dummies, **Newey–West HAC SE with 14 lags** (`configs/segment.yaml`) | Uplift with uncertainty instead of raw comparisons; residuals are autocorrelated |
+| D38 | Sales response to price changes measured against a **4-week pre-change baseline**, relative to no-change weeks | A week-over-week comparison is inflated by regression to the mean (changes often follow zero-sales weeks) |
+| D39 | Report a **dormant-days sensitivity** of the SBC classes (daily and weekly) but keep the primary classification on all days from first sale | Makes the dependence on off-shelf periods visible before Phase 3 decides on masking |
+| D40 | New pinned dependencies: duckdb, matplotlib, statsmodels (runtime); ipykernel, nbconvert, nbformat (notebooks). Lock file regenerated from a clean venv | SQL on Parquet (D11), figures (D29), HAC regressions (and ETS in Phase 3), reproducible notebook execution |
