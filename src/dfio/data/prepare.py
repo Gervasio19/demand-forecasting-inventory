@@ -93,34 +93,21 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     check_sales_long_contract(long, cfg)
     check_active_prices(long)
     total_sales = check_conservation(wide, long, cfg.n_days)
-    del wide
+    del wide, prices
+    stats = _aggregate(long, cfg)
 
     write_parquet(long, cfg.sales_long_path)
+    del long  # free before the round-trip read so both copies never coexist
     # Round trip: the contract must hold for what downstream phases actually read.
     reread = pd.read_parquet(cfg.sales_long_path)
     validate_frame(reread, schema, "sales_long (Parquet round trip)")
     check_sales_long_contract(reread, cfg)
     del reread
 
-    active = long["is_active"].to_numpy()
-    sales = long["sales"].to_numpy()
-    launched_late = long.loc[(long["date"] == cfg.first_date) & ~long["is_active"], "item_id"].nunique()
-
     report = PrepareReport(
         store_id=cfg.store_id,
-        n_rows=len(long),
-        n_items=int(long["item_id"].nunique()),
-        n_days=int(long["date"].nunique()),
-        first_date=str(long["date"].min().date()),
-        last_date=str(long["date"].max().date()),
         total_sales=total_sales,
-        inactive_share=float((~active).mean()),
-        zero_share_active=float((sales[active] == 0).mean()) if active.any() else float("nan"),
-        n_items_launched_late=int(launched_late),
-        n_inactive_rows_with_sales=int(((sales > 0) & ~active).sum()),
-        n_active_missing_price=int((active & long["sell_price"].isna().to_numpy()).sum()),
-        price_min=float(long["sell_price"].min()),
-        price_max=float(long["sell_price"].max()),
+        **stats,
         output_path=_display_path(cfg.sales_long_path),
         output_mb=cfg.sales_long_path.stat().st_size / 2**20,
         runtime_s=time.perf_counter() - start,
@@ -129,6 +116,29 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     if write_report:
         write_validation_report(report, cfg.validation_report_path)
     return report
+
+
+def _aggregate(long: pd.DataFrame, cfg: DataConfig) -> dict:
+    """Aggregate figures for the report (computed before ``long`` is released)."""
+    active = long["is_active"].to_numpy()
+    sales = long["sales"].to_numpy()
+    price = long["sell_price"]
+    return {
+        "n_rows": len(long),
+        "n_items": int(long["item_id"].nunique()),
+        "n_days": int(long["date"].nunique()),
+        "first_date": str(long["date"].min().date()),
+        "last_date": str(long["date"].max().date()),
+        "inactive_share": float((~active).mean()),
+        "zero_share_active": float((sales[active] == 0).mean()) if active.any() else float("nan"),
+        "n_items_launched_late": int(
+            long.loc[(long["date"] == cfg.first_date) & ~long["is_active"], "item_id"].nunique()
+        ),
+        "n_inactive_rows_with_sales": int(((sales > 0) & ~active).sum()),
+        "n_active_missing_price": int((active & price.isna().to_numpy()).sum()),
+        "price_min": float(price.min()),
+        "price_max": float(price.max()),
+    }
 
 
 def _display_path(path: Path) -> str:

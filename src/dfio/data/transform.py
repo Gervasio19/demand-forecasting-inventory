@@ -57,31 +57,48 @@ def attach_calendar(long: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
     """Add date, Walmart week, events and SNAP flag by position.
 
     ``calendar`` row i must describe ``d_{i+1}`` (guaranteed by the calendar schema),
-    so the d category code is a direct row index: no 5.9M-row merge needed.
+    so the d category code is a direct row index: no 5.9M-row merge needed. Only the
+    needed columns are gathered, one numpy take each.
     """
     if list(calendar["d"]) != list(long["d"].cat.categories):
         raise ValueError("calendar rows must match the d categories (d_1..d_n) one-to-one, in order")
-    take = calendar.iloc[long["d"].cat.codes.to_numpy()].reset_index(drop=True)
-    out = long.copy()
-    out["date"] = take["date"].to_numpy()
-    out["wm_yr_wk"] = take["wm_yr_wk"].to_numpy()
+    pos = long["d"].cat.codes.to_numpy()
+    out = long.copy(deep=False)  # adding columns never touches the caller's frame
+    out["date"] = calendar["date"].to_numpy()[pos]
+    out["wm_yr_wk"] = calendar["wm_yr_wk"].to_numpy()[pos]
     for col in EVENT_COLS:
-        out[col] = take[col].reset_index(drop=True)
-    out["snap_CA"] = take["snap_CA"].to_numpy().astype(bool)
+        out[col] = pd.Categorical.from_codes(calendar[col].cat.codes.to_numpy()[pos], dtype=calendar[col].dtype)
+    out["snap_CA"] = calendar["snap_CA"].to_numpy()[pos].astype(bool)
     return out
 
 
 def attach_prices(long: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
-    """Left-join weekly ``sell_price`` on (item_id, wm_yr_wk). Missing stays NaN.
+    """Look up the weekly ``sell_price`` for each (item_id, wm_yr_wk). Missing stays NaN.
 
-    Both inputs are already one store. Price item categories are aligned to the
-    long table's so the join key keeps its categorical dtype.
+    Equivalent to a many-to-one left join, done as a dense ``[item x week]`` float32
+    lookup table (3,049 x 278 for CA_1, ~3 MB) indexed by category code and week
+    position. This avoids the large intermediates of ``DataFrame.merge`` on 5.9M rows.
+    Both inputs are already one store.
     """
-    keys = prices[["item_id", "wm_yr_wk", "sell_price"]].copy()
-    keys["item_id"] = keys["item_id"].cat.set_categories(long["item_id"].cat.categories)
-    keys = keys.dropna(subset=["item_id"])  # priced items with no sales series (none expected)
-    out = long.merge(keys, on=["item_id", "wm_yr_wk"], how="left", validate="many_to_one", sort=False)
-    out["sell_price"] = out["sell_price"].astype("float32")
+    items = long["item_id"].cat.categories
+    weeks = np.unique(long["wm_yr_wk"].to_numpy())
+
+    item_pos = pd.Index(items).get_indexer(prices["item_id"].astype(str))
+    week_pos = np.searchsorted(weeks, prices["wm_yr_wk"].to_numpy())
+    week_pos = np.minimum(week_pos, len(weeks) - 1)
+    keep = (item_pos >= 0) & (weeks[week_pos] == prices["wm_yr_wk"].to_numpy())  # drop out-of-scope keys
+    item_pos, week_pos = item_pos[keep], week_pos[keep]
+
+    flat = item_pos.astype(np.int64) * len(weeks) + week_pos
+    if len(np.unique(flat)) != len(flat):
+        raise ValueError("sell prices must have one row per (item_id, wm_yr_wk)")
+    table = np.full((len(items), len(weeks)), np.nan, dtype=np.float32)
+    table[item_pos, week_pos] = prices["sell_price"].to_numpy(dtype=np.float32)[keep]
+
+    row_item = long["item_id"].cat.codes.to_numpy()
+    row_week = np.searchsorted(weeks, long["wm_yr_wk"].to_numpy())
+    out = long.copy(deep=False)
+    out["sell_price"] = table[row_item, row_week]
     return out
 
 
@@ -100,7 +117,7 @@ def add_is_active(long: pd.DataFrame) -> pd.DataFrame:
     first_week = np.full(n_cats, never, dtype=np.int32)
     np.minimum.at(first_week, codes[priced], weeks[priced])
 
-    out = long.copy()
+    out = long.copy(deep=False)
     out["is_active"] = weeks >= first_week[codes]
     return out
 
