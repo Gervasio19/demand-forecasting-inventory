@@ -4,7 +4,7 @@ import hashlib
 
 import pandas as pd
 import pytest
-from conftest import ITEMS, N_DAYS, write_config
+from helpers import ITEMS, N_DAYS, write_config
 
 from dfio.__main__ import main
 from dfio.data.prepare import prepare
