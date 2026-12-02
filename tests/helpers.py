@@ -51,7 +51,7 @@ def make_calendar() -> pd.DataFrame:
             "event_name_2": None,
             "event_type_2": None,
             "snap_CA": [1 if i in (3, 4, 9) else 0 for i in range(1, N_CAL_DAYS + 1)],
-            "snap_TX": 0,
+            "snap_TX": [1 if i in (5, 6) else 0 for i in range(1, N_CAL_DAYS + 1)],
             "snap_WI": 0,
         }
     )

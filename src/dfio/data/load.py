@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from dfio.config import DataConfig
+from dfio.data.errors import DataContractError, RawDataMissingError
 
 SALES_ID_COLS: list[str] = ["id", "item_id", "dept_id", "cat_id", "store_id", "state_id"]
 CALENDAR_COLS: list[str] = [
@@ -22,17 +23,13 @@ CALENDAR_COLS: list[str] = [
     "event_type_1",
     "event_name_2",
     "event_type_2",
-    "snap_CA",
 ]
+SNAP_COL = "snap"  # output name; read from calendar's snap_<state_id> column
 EVENT_COLS: list[str] = ["event_name_1", "event_type_1", "event_name_2", "event_type_2"]
 EVENT_TYPES: list[str] = ["Cultural", "National", "Religious", "Sporting"]
 SELL_PRICE_COLS: list[str] = ["store_id", "item_id", "wm_yr_wk", "sell_price"]
 
 ACQUISITION_DOC = "docs/data_acquisition.md"
-
-
-class RawDataMissingError(FileNotFoundError):
-    """Raised when one or more raw M5 files are not where the config expects them."""
 
 
 def day_columns(n_days: int) -> list[str]:
@@ -62,20 +59,24 @@ def _present(path: Path, wanted: Iterable[str]) -> list[str]:
     return [c for c in wanted if c in header]
 
 
-def load_calendar(path: Path, n_days: int) -> pd.DataFrame:
+def load_calendar(path: Path, n_days: int, state_id: str) -> pd.DataFrame:
     """Calendar rows for ``d_1 .. d_{n_days}``, sorted by date.
 
     The raw file also holds the 28 Kaggle test days after ``d_1941``; those are dropped.
+    The SNAP flag of ``state_id`` (``snap_<state_id>``) is returned as column ``snap``.
     """
-    cols = _present(path, CALENDAR_COLS)
-    dtypes = {"wm_yr_wk": "int16", "d": "string", "snap_CA": "int8"}
+    snap_src = f"snap_{state_id}"
+    if snap_src not in pd.read_csv(path, nrows=0).columns:
+        raise DataContractError(f"calendar has no '{snap_src}' column for state '{state_id}'")
+    cols = _present(path, CALENDAR_COLS) + [snap_src]
+    dtypes = {"wm_yr_wk": "int16", "d": "string", snap_src: "int8"}
     dtypes.update({c: "string" for c in EVENT_COLS})
     cal = pd.read_csv(
         path,
         usecols=cols,
         dtype={c: t for c, t in dtypes.items() if c in cols},
         parse_dates=["date"] if "date" in cols else False,
-    )
+    ).rename(columns={snap_src: SNAP_COL})
     if "d" in cal.columns:
         cal = cal[cal["d"].isin(day_columns(n_days))]
     if "date" in cal.columns:

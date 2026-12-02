@@ -2,6 +2,7 @@
 
 import pytest
 
+from dfio.data.errors import DataContractError
 from dfio.data.load import (
     RawDataMissingError,
     check_raw_files,
@@ -35,7 +36,7 @@ def test_present_raw_files_pass(synth_cfg):
 
 
 def test_load_calendar_truncates_to_horizon(synth_cfg):
-    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days)
+    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "CA")
     assert list(cal["d"]) == day_columns(synth_cfg.n_days)
     assert cal["date"].iloc[0] == synth_cfg.first_date
     assert cal["date"].iloc[-1] == synth_cfg.last_date
@@ -59,3 +60,16 @@ def test_load_sell_prices_filters_store_and_horizon(synth_cfg):
     assert set(prices["wm_yr_wk"]) == {11101, 11102}
     assert len(prices) == 5  # 3 items x 2 weeks minus the late launch's first week
     assert str(prices["sell_price"].dtype) == "float32"
+
+
+def test_snap_column_follows_state(synth_cfg):
+    ca = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "CA")
+    tx = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "TX")
+    assert "snap" in ca and not any(c.startswith("snap_") for c in ca.columns)
+    assert list(ca.index[ca["snap"] == 1]) == [2, 3, 8]  # d_3, d_4, d_9
+    assert list(tx.index[tx["snap"] == 1]) == [4, 5]  # d_5, d_6
+
+
+def test_missing_snap_column_for_state_raises(synth_cfg):
+    with pytest.raises(DataContractError, match="snap_NY"):
+        load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "NY")

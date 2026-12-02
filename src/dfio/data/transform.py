@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from dfio.data.load import EVENT_COLS, day_columns
+from dfio.data.load import EVENT_COLS, SNAP_COL, day_columns
 
 LONG_ID_COLS: list[str] = ["id", "item_id", "dept_id", "cat_id", "store_id"]
 OUTPUT_COLS: list[str] = [
@@ -21,7 +21,7 @@ OUTPUT_COLS: list[str] = [
     "sell_price",
     "is_active",
     *EVENT_COLS,
-    "snap_CA",
+    SNAP_COL,
 ]
 
 
@@ -68,7 +68,7 @@ def attach_calendar(long: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
     out["wm_yr_wk"] = calendar["wm_yr_wk"].to_numpy()[pos]
     for col in EVENT_COLS:
         out[col] = pd.Categorical.from_codes(calendar[col].cat.codes.to_numpy()[pos], dtype=calendar[col].dtype)
-    out["snap_CA"] = calendar["snap_CA"].to_numpy()[pos].astype(bool)
+    out[SNAP_COL] = calendar[SNAP_COL].to_numpy()[pos].astype(bool)
     return out
 
 

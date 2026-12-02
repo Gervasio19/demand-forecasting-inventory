@@ -16,13 +16,10 @@ import pandera.pandas as pa
 from pandera.errors import SchemaErrors
 
 from dfio.config import DataConfig
+from dfio.data.errors import DataContractError
 from dfio.data.load import EVENT_TYPES, SALES_ID_COLS, day_columns
 
 MAX_FAILURE_ROWS = 20
-
-
-class DataContractError(ValueError):
-    """Raised when data violates the Phase 1 data contract."""
 
 
 def validate_frame(df: pd.DataFrame, schema: pa.DataFrameSchema, name: str) -> pd.DataFrame:
@@ -56,7 +53,7 @@ def calendar_schema(n_days: int, first_date: pd.Timestamp) -> pa.DataFrameSchema
             "wm_yr_wk": pa.Column("int16"),
             "d": pa.Column(pd.StringDtype(), unique=True),
             **event,
-            "snap_CA": pa.Column("int8", pa.Check.isin([0, 1])),
+            "snap": pa.Column("int8", pa.Check.isin([0, 1])),
         },
         checks=[
             pa.Check(lambda df: list(df["d"]) == expected_d, error=f"d must be exactly d_1..d_{n_days} in date order"),
@@ -94,6 +91,14 @@ def sales_wide_schema(n_days: int, store_id: str, categories: Sequence[str]) -> 
     return pa.DataFrameSchema({**id_cols, **d_cols}, ordered=True, name="sales_wide")
 
 
+def single_state(sales_wide: pd.DataFrame) -> str:
+    """The one ``state_id`` of the (single-store) sales table; it selects the SNAP column."""
+    states = sales_wide["state_id"].dropna().unique() if "state_id" in sales_wide else []
+    if len(states) != 1:
+        raise DataContractError(f"expected exactly one state_id in the sales data, found {list(states)}")
+    return str(states[0])
+
+
 # --------------------------------------------------------------------------- output
 
 
@@ -117,7 +122,7 @@ def sales_long_schema(cfg: DataConfig) -> pa.DataFrameSchema:
             "event_type_1": cat(pa.Check.isin(EVENT_TYPES), nullable=True),
             "event_name_2": cat(nullable=True),
             "event_type_2": cat(pa.Check.isin(EVENT_TYPES), nullable=True),
-            "snap_CA": pa.Column("bool"),
+            "snap": pa.Column("bool"),
         },
         unique=["item_id", "date"],
         strict=True,
