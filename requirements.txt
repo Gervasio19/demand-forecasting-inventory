@@ -1,16 +1,15 @@
-# Runtime + dev dependencies.
-# Lower bounds for now; exact versions get pinned at the Phase 1 closure gate
-# (after the pipeline is verified end-to-end). Later phases add their own libraries
-# (e.g. duckdb, statsmodels, lightgbm, streamlit) when they are actually needed.
+# Runtime + dev dependencies, pinned at the Phase 1 closure gate (2026-12-02).
+# Verified with Python 3.13 on macOS. Direct dependencies only; later phases add
+# their own libraries (e.g. duckdb, statsmodels, lightgbm, streamlit) when needed.
 
-pandas>=2.2
-pyarrow>=15.0
-numpy>=1.26
-pyyaml>=6.0
-pandera>=0.24
+pandas==2.3.1
+pyarrow==25.0.1
+numpy==2.3.2
+pyyaml==6.0.3
+pandera==0.36.0
 
 # dev
-pytest>=8.0
+pytest==9.2.0
 
 # install the project package itself (src/dfio) in editable mode
 -e .
