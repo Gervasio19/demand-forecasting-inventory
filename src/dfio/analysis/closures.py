@@ -35,3 +35,21 @@ def detect_closure_days(long: pd.DataFrame, max_ratio: float) -> pd.DataFrame:
 def closed_mask(dates: pd.DatetimeIndex, closures: pd.DataFrame) -> "pd.Series[bool]":
     """Boolean array over ``dates``: True on closure days (single-store data)."""
     return dates.isin(pd.DatetimeIndex(closures["date"]))
+
+
+def closure_days_schema():
+    """Contract of ``closure_days.parquet``."""
+    import pandera.pandas as pa
+
+    return pa.DataFrameSchema(
+        {
+            "store_id": pa.Column("category"),
+            "date": pa.Column("datetime64[ns]"),
+            "store_sales": pa.Column("int64", pa.Check.ge(0)),
+            "ratio_to_median": pa.Column("float64", pa.Check.ge(0)),
+        },
+        unique=["store_id", "date"],
+        strict=True,
+        ordered=True,
+        name="closure_days",
+    )

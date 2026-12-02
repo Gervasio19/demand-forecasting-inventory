@@ -7,3 +7,7 @@ class RawDataMissingError(FileNotFoundError):
 
 class DataContractError(ValueError):
     """Raised when data violates the Phase 1 data contract."""
+
+
+class MissingInputError(FileNotFoundError):
+    """Raised when a pipeline step's input (an earlier step's output) does not exist."""

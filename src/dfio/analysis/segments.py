@@ -175,3 +175,39 @@ def item_segments_schema(categories: tuple[str, ...]) -> pa.DataFrameSchema:
         ordered=True,
         name="item_segments",
     )
+
+
+def dormant_sensitivity(
+    panel: Panel, closed: np.ndarray, flagged_runs: pd.DataFrame, segments: pd.DataFrame, cfg: SegmentConfig
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """How many items change SBC class when dormant days are excluded (D27 keeps the
+    primary classification; this only measures its sensitivity).
+
+    Daily: dormant days are dropped from the window. Weekly: weeks containing any
+    dormant day are dropped. Returns (counts per category, daily class transition table).
+    """
+    dormant = run_day_mask(panel, closed, flagged_runs, "dormant")
+    alt_daily = sbc_daily(panel, closed, cfg, exclude=dormant)["demand_class"].to_numpy()
+    alt_weekly = sbc_weekly(panel, cfg, exclude=dormant)["demand_class_weekly"].to_numpy()
+    seg = segments.set_index(segments["item_id"].astype(str)).reindex(panel.items)
+    has_dormant = dormant.any(axis=1)
+    frame = pd.DataFrame(
+        {
+            "cat_id": seg["cat_id"].astype(str).to_numpy(),
+            "has_dormant": has_dormant,
+            "changed_daily": seg["demand_class"].astype(str).to_numpy() != alt_daily.astype(str),
+            "changed_weekly": seg["demand_class_weekly"].astype(str).to_numpy() != alt_weekly.astype(str),
+        }
+    )
+    out = frame.groupby("cat_id").agg(
+        items=("has_dormant", "size"),
+        items_with_dormant=("has_dormant", "sum"),
+        changed_daily=("changed_daily", "sum"),
+        changed_weekly=("changed_weekly", "sum"),
+    )
+    out.loc["ALL"] = out.sum()
+    transitions = pd.crosstab(
+        pd.Series(seg["demand_class"].astype(str).to_numpy(), name="primary"),
+        pd.Series(alt_daily.astype(str), name="without_dormant"),
+    )
+    return out, transitions

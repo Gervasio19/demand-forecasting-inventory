@@ -11,6 +11,7 @@ import sys
 
 COMMANDS = {
     "prepare": "Phase 1 - validate raw M5 files and build the CA_1 long-format Parquet table",
+    "segment": "Phase 2 - closure days, suspected stockout runs and per-item demand segments",
     "backtest": "Phase 3 - run rolling-origin backtests for forecasting models",
     "optimize": "Phase 6 - compute inventory policy parameters",
     "simulate": "Phase 7 - simulate and compare inventory policies",
@@ -25,8 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name == "prepare":
+        if name in ("prepare", "segment"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
+        if name == "segment":
+            p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
     return parser
 
 
@@ -44,6 +47,21 @@ def run_prepare(config: str | None) -> int:
     return 0
 
 
+def run_segment(config: str | None, segment_config: str | None) -> int:
+    from dfio.analysis.pipeline import format_segment_summary, segment
+    from dfio.config import load_data_config, load_segment_config
+    from dfio.data.errors import DataContractError, MissingInputError
+
+    seg_cfg = load_segment_config(segment_config)
+    try:
+        report = segment(load_data_config(config), seg_cfg)
+    except (MissingInputError, DataContractError) as err:
+        print(f"segment: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_segment_summary(report, seg_cfg))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -52,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "prepare":
         return run_prepare(args.config)
+    if args.command == "segment":
+        return run_segment(args.config, args.segment_config)
     print(f"'{args.command}' is not implemented yet ({COMMANDS[args.command]}).")
     return 1
 
