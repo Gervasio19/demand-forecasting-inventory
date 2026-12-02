@@ -16,3 +16,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "integration: runs on the real M5 files in data/raw/ (auto-skipped if absent)",
+]

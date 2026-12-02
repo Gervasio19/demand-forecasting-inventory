@@ -94,3 +94,15 @@ def test_conservation_detects_mismatch(raw):
     assert check_conservation(wide, long, cfg.n_days) == total
     with pytest.raises(DataContractError, match="not conserved"):
         check_conservation(wide, pd.DataFrame({"sales": [total - 1]}), cfg.n_days)
+
+
+def test_unknown_event_type_is_rejected_not_dropped(synth_cfg):
+    raw_cal = pd.read_csv(synth_cfg.calendar_path, dtype={"event_name_2": object, "event_type_2": object})
+    raw_cal.loc[5, ["event_name_2", "event_type_2"]] = ["Mystery", "Alien"]
+    raw_cal.to_csv(synth_cfg.calendar_path, index=False)
+    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days)
+    assert cal.loc[5, "event_type_2"] == "Alien"  # survives loading...
+    # ...and event names share one category set across both columns.
+    assert list(cal["event_name_1"].cat.categories) == list(cal["event_name_2"].cat.categories)
+    with pytest.raises(DataContractError, match="event_type_2"):
+        validate_frame(cal, calendar_schema(synth_cfg.n_days, synth_cfg.first_date), "calendar")

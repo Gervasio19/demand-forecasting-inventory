@@ -34,6 +34,7 @@ class DataConfig:
     first_date: pd.Timestamp
     last_date: pd.Timestamp
     sales_long_path: Path
+    validation_report_path: Path
 
     @property
     def raw_files(self) -> dict[str, Path]:
@@ -78,4 +79,5 @@ def load_data_config(path: Path | str | None = None, root: Path | str | None = N
         first_date=pd.Timestamp(expected["first_date"]),
         last_date=pd.Timestamp(expected["last_date"]),
         sales_long_path=interim_dir / raw["outputs"]["sales_long"],
+        validation_report_path=root / raw["outputs"]["validation_report"],
     )

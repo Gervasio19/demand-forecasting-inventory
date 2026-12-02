@@ -25,6 +25,7 @@ CALENDAR_COLS: list[str] = [
     "snap_CA",
 ]
 EVENT_COLS: list[str] = ["event_name_1", "event_type_1", "event_name_2", "event_type_2"]
+EVENT_TYPES: list[str] = ["Cultural", "National", "Religious", "Sporting"]
 SELL_PRICE_COLS: list[str] = ["store_id", "item_id", "wm_yr_wk", "sell_price"]
 
 ACQUISITION_DOC = "docs/data_acquisition.md"
@@ -68,7 +69,7 @@ def load_calendar(path: Path, n_days: int) -> pd.DataFrame:
     """
     cols = _present(path, CALENDAR_COLS)
     dtypes = {"wm_yr_wk": "int16", "d": "string", "snap_CA": "int8"}
-    dtypes.update({c: "category" for c in EVENT_COLS})
+    dtypes.update({c: "string" for c in EVENT_COLS})
     cal = pd.read_csv(
         path,
         usecols=cols,
@@ -79,7 +80,31 @@ def load_calendar(path: Path, n_days: int) -> pd.DataFrame:
         cal = cal[cal["d"].isin(day_columns(n_days))]
     if "date" in cal.columns:
         cal = cal.sort_values("date")
-    return cal.reset_index(drop=True)
+    return _categorize_events(cal.reset_index(drop=True))
+
+
+def _categorize_events(cal: pd.DataFrame) -> pd.DataFrame:
+    """Give event columns fixed, non-empty categories.
+
+    A categorical column that happens to be all-null would otherwise have no
+    categories and lose its dtype in a Parquet round trip. ``event_name_1/2`` share
+    one category set (so they are comparable); ``event_type_1/2`` use the known
+    M5 types plus anything observed, so unexpected values survive to be rejected
+    by the schema instead of silently becoming NaN.
+    """
+    def observed(cols: list[str]) -> set[str]:
+        return {v for c in cols if c in cal for v in cal[c].dropna().unique()}
+
+    groups = {
+        ("event_name_1", "event_name_2"): sorted(observed(["event_name_1", "event_name_2"])),
+        ("event_type_1", "event_type_2"): sorted(set(EVENT_TYPES) | observed(["event_type_1", "event_type_2"])),
+    }
+    for cols, categories in groups.items():
+        dtype = pd.CategoricalDtype(pd.Index(categories, dtype=str))
+        for c in cols:
+            if c in cal:
+                cal[c] = cal[c].astype(object).astype(dtype)
+    return cal
 
 
 def load_sales_wide(path: Path, store_id: str, n_days: int, chunksize: int = 4096) -> pd.DataFrame:

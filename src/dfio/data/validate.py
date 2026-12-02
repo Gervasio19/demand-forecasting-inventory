@@ -16,9 +16,8 @@ import pandera.pandas as pa
 from pandera.errors import SchemaErrors
 
 from dfio.config import DataConfig
-from dfio.data.load import SALES_ID_COLS, day_columns
+from dfio.data.load import EVENT_TYPES, SALES_ID_COLS, day_columns
 
-EVENT_TYPES = ["Cultural", "National", "Religious", "Sporting"]
 MAX_FAILURE_ROWS = 20
 
 
