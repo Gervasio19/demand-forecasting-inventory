@@ -1,0 +1,45 @@
+# ---- Data (never commit: M5 Kaggle rules forbid redistribution) ----
+data/raw/*
+!data/raw/README.md
+data/interim/*
+!data/interim/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+*.csv
+*.parquet
+*.zip
+
+# ---- Generated artifacts (forecasts, simulation results, models) ----
+artifacts/*
+!artifacts/.gitkeep
+*.pkl
+*.joblib
+*.txt.model
+reports/figures/*
+!reports/figures/.gitkeep
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---- Environments & secrets ----
+.venv/
+venv/
+env/
+.env
+kaggle.json
+
+# ---- Jupyter / editors / OS ----
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
