@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** 🚧 Phase 1 — Data acquisition & data contract.
+> **Status:** ✅ Phase 1 — Data acquisition & data contract (validated CA_1 long table). Next: Phase 2 — EDA & demand segmentation.
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -39,33 +39,38 @@ demand-forecasting-inventory/
 
 ## Quick start
 
-Requires **Python ≥ 3.10**.
+Requires **Python ≥ 3.10** (developed and tested on 3.13).
 
 ```bash
 # 1. Clone
 git clone https://github.com/Gervasio19/demand-forecasting-inventory.git
 cd demand-forecasting-inventory
 
-# 2. Create an environment (optional but recommended) and install
-python -m venv .venv
+# 2. Install into an environment of your choice (a fresh venv is recommended)
+python -m venv .venv               # optional
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt    # pinned versions; also installs src/dfio in editable mode
 
 # 3. Download the data (see docs/data_acquisition.md) into data/raw/
 
-# 4. Run tests
+# 4. Run tests (the real-data integration test is skipped if data/raw/ is empty)
 pytest
 
 # 5. Run the pipeline
-python -m dfio prepare             # Phase 1 (in progress)
+python -m dfio prepare             # Phase 1: validate raw files -> data/interim/ca1_sales_long.parquet
 ```
+
+`prepare` validates every input against the data contract, writes the long daily table
+(5,918,109 rows = 3,049 items × 1,941 days, ~17 MB Parquet) and a validation summary to
+[`reports/phase1_data_validation.md`](reports/phase1_data_validation.md). It fails loudly on a missing
+raw file or any contract violation. Columns and semantics: [`docs/data_dictionary.md`](docs/data_dictionary.md).
 
 ## Roadmap
 
 | # | Phase | Status |
 |---|---|---|
 | 0 | Discovery & requirements | ✅ |
-| 1 | Data acquisition & data contract | 🚧 |
+| 1 | Data acquisition & data contract | ✅ |
 | 2 | EDA & demand segmentation | ⏳ |
 | 3 | Evaluation harness + baselines | ⏳ |
 | 4 | Thin end-to-end vertical slice | ⏳ |

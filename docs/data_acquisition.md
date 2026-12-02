@@ -51,4 +51,6 @@ data/raw/
 python -m dfio prepare
 ```
 
-(Implemented in Phase 1 — validates the files against the data contract before processing.)
+This checks that all three files are present (a missing file fails with a pointer back to this page),
+validates them against the data contract and builds `data/interim/ca1_sales_long.parquet`.
+See [`data_dictionary.md`](data_dictionary.md) for the columns and rules.
