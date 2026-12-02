@@ -17,7 +17,7 @@ Produced by `python -m dfio prepare` (`src/dfio/data/`); the contract is enforce
 | `dept_id` | category | Department (7), e.g. `FOODS_3` | no nulls |
 | `cat_id` | category | Category | `FOODS`, `HOBBIES`, `HOUSEHOLD` |
 | `store_id` | category | Store | `CA_1` after filtering |
-| `state_id` | category | State | `CA` (not carried to the output) |
+| `state_id` | category | State | exactly one value (`CA`); selects the calendar SNAP column, not carried to the output |
 | `d_1` … `d_1941` | int16 | Units sold that day | integer ≥ 0, no nulls; columns must be exactly `d_1..d_1941` in **numeric** order |
 
 ### `calendar.csv` — day index → date
@@ -31,8 +31,8 @@ Produced by `python -m dfio prepare` (`src/dfio/data/`); the contract is enforce
 | `d` | string | Day key joining to the sales columns | exactly `d_1 … d_1941` in date order |
 | `event_name_1/2` | category | Named event (e.g. `SuperBowl`) | mostly null; both columns share one category set |
 | `event_type_1/2` | category | Event type | `Cultural`, `National`, `Religious`, `Sporting`, or null |
-| `snap_CA` | int8 | SNAP purchases allowed in California | 0 / 1 |
-| `weekday`, `wday`, `month`, `year`, `snap_TX`, `snap_WI` | — | not loaded (derivable or other states) | — |
+| `snap_<state>` | int8 → loaded as `snap` | SNAP purchases allowed in that state (`snap_CA`, `snap_TX`, `snap_WI`) | 0 / 1; only the column of the store's `state_id` is loaded (CA for CA_1) |
+| `weekday`, `wday`, `month`, `year`, other `snap_*` | — | not loaded (derivable, or other states) | — |
 
 ### `sell_prices.csv` — weekly prices
 
@@ -67,7 +67,7 @@ One row per (item, day): **5,918,109 rows**, sorted by (`id`, `date`), Parquet w
 | `is_active` | bool | Item is on sale: True from its first week with a price onward | no nulls |
 | `event_name_1`, `event_name_2` | category | Named events | mostly null (158 event days, 4 with a second event) |
 | `event_type_1`, `event_type_2` | category | Event types | `Cultural`, `National`, `Religious`, `Sporting`, or null |
-| `snap_CA` | bool | SNAP day in California | no nulls (10 days per month) |
+| `snap` | bool | SNAP day in the store's state (`snap_<state_id>` from the calendar; CA for CA_1) | no nulls (10 days per month in CA) |
 
 Table-level rules: (`item_id`, `date`) unique; total `sales` equals the CA_1 total in the wide file
 (7,832,248 units).
@@ -101,5 +101,4 @@ no inventory data, so true zero demand and stockouts cannot be told apart.
 ### Other observations for Phase 2 (EDA)
 
 - Minimum price is 0.01 (7 rows, one item: `HOUSEHOLD_1_443`): valid under the contract (> 0) but suspicious.
-- `snap_CA` only fits a California store; extending to TX/WI stores needs the matching `snap_*` column.
 - `float32` prices carry ~7 significant digits (e.g. 4.98 → 4.9800000191): compare with a tolerance.

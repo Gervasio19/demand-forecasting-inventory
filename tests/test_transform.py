@@ -20,7 +20,7 @@ from dfio.data.validate import (
 
 @pytest.fixture
 def inputs(synth_cfg):
-    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days)
+    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "CA")
     wide = load_sales_wide(synth_cfg.sales_path, "CA_1", synth_cfg.n_days)
     prices = load_sell_prices(synth_cfg.sell_prices_path, "CA_1", cal["wm_yr_wk"].unique())
     return synth_cfg, cal, wide, prices
@@ -103,8 +103,8 @@ def test_is_active_from_first_priced_week(long):
 def test_calendar_fields(long):
     assert cell(long, ITEMS[0], "d_3")["event_name_1"] == "SuperBowl"
     assert pd.isna(cell(long, ITEMS[0], "d_4")["event_name_1"])
-    assert cell(long, ITEMS[0], "d_9")["snap_CA"] is np.True_
-    assert cell(long, ITEMS[0], "d_10")["snap_CA"] is np.False_
+    assert cell(long, ITEMS[0], "d_9")["snap"] is np.True_
+    assert cell(long, ITEMS[0], "d_10")["snap"] is np.False_
 
 
 def test_output_passes_full_contract(inputs, long):

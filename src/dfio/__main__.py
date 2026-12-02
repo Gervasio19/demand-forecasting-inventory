@@ -32,9 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_prepare(config: str | None) -> int:
     from dfio.config import load_data_config
-    from dfio.data.load import RawDataMissingError
+    from dfio.data.errors import DataContractError, RawDataMissingError
     from dfio.data.prepare import format_summary, prepare
-    from dfio.data.validate import DataContractError
 
     try:
         report = prepare(load_data_config(config))

@@ -22,6 +22,7 @@ from dfio.data.validate import (
     sales_long_schema,
     sales_wide_schema,
     sell_prices_schema,
+    single_state,
     validate_frame,
 )
 
@@ -79,11 +80,11 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     start = time.perf_counter()
     check_raw_files(cfg)
 
-    calendar = load_calendar(cfg.calendar_path, cfg.n_days)
-    validate_frame(calendar, calendar_schema(cfg.n_days, cfg.first_date), "calendar")
-
     wide = load_sales_wide(cfg.sales_path, cfg.store_id, cfg.n_days)
     validate_frame(wide, sales_wide_schema(cfg.n_days, cfg.store_id, cfg.categories), "sales_wide")
+
+    calendar = load_calendar(cfg.calendar_path, cfg.n_days, single_state(wide))
+    validate_frame(calendar, calendar_schema(cfg.n_days, cfg.first_date), "calendar")
 
     prices = load_sell_prices(cfg.sell_prices_path, cfg.store_id, calendar["wm_yr_wk"].unique())
     validate_frame(prices, sell_prices_schema(cfg.store_id), "sell_prices")

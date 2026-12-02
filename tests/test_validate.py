@@ -16,13 +16,14 @@ from dfio.data.validate import (
     check_inactive_no_sales,
     sales_wide_schema,
     sell_prices_schema,
+    single_state,
     validate_frame,
 )
 
 
 @pytest.fixture
 def raw(synth_cfg):
-    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days)
+    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "CA")
     wide = load_sales_wide(synth_cfg.sales_path, "CA_1", synth_cfg.n_days)
     prices = load_sell_prices(synth_cfg.sell_prices_path, "CA_1", cal["wm_yr_wk"].unique())
     return synth_cfg, cal, wide, prices
@@ -101,7 +102,7 @@ def test_unknown_event_type_is_rejected_not_dropped(synth_cfg):
     raw_cal = pd.read_csv(synth_cfg.calendar_path, dtype={"event_name_2": object, "event_type_2": object})
     raw_cal.loc[5, ["event_name_2", "event_type_2"]] = ["Mystery", "Alien"]
     raw_cal.to_csv(synth_cfg.calendar_path, index=False)
-    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days)
+    cal = load_calendar(synth_cfg.calendar_path, synth_cfg.n_days, "CA")
     assert cal.loc[5, "event_type_2"] == "Alien"  # survives loading...
     # ...and event names share one category set across both columns.
     assert list(cal["event_name_1"].cat.categories) == list(cal["event_name_2"].cat.categories)
@@ -116,3 +117,11 @@ def test_inactive_row_with_sales_raises():
     with pytest.raises(DataContractError, match=r"1 inactive row\(s\) across 1 item\(s\).*A \(1 rows\)"):
         check_inactive_no_sales(long)
     check_inactive_no_sales(long.assign(sales=[0, 0, 7]))
+
+
+def test_single_state(raw):
+    _, _, wide, _ = raw
+    assert single_state(wide) == "CA"
+    mixed = wide.assign(state_id=pd.Categorical(["CA", "TX", "CA"]))
+    with pytest.raises(DataContractError, match="exactly one state_id"):
+        single_state(mixed)
