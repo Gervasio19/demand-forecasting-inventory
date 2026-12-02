@@ -1,4 +1,4 @@
-"""Project configuration: load ``configs/data.yaml`` and resolve paths.
+"""Project configuration: load ``configs/*.yaml`` and resolve paths.
 
 All paths in the YAML file are relative to the repository root. They are resolved
 to absolute paths here so the rest of the code never depends on the current
@@ -15,6 +15,7 @@ import yaml
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_CONFIG: Path = REPO_ROOT / "configs" / "data.yaml"
+DEFAULT_SEGMENT_CONFIG: Path = REPO_ROOT / "configs" / "segment.yaml"
 
 
 @dataclass(frozen=True)
@@ -80,4 +81,63 @@ def load_data_config(path: Path | str | None = None, root: Path | str | None = N
         last_date=pd.Timestamp(expected["last_date"]),
         sales_long_path=interim_dir / raw["outputs"]["sales_long"],
         validation_report_path=root / raw["outputs"]["validation_report"],
+    )
+
+
+@dataclass(frozen=True)
+class SegmentConfig:
+    """Resolved Phase 2 configuration (segmentation, stockout flags, EDA)."""
+
+    item_segments_path: Path
+    stockout_runs_path: Path
+    closure_days_path: Path
+    figures_dir: Path
+    closure_max_ratio: float
+    adi_cutoff: float
+    cv2_cutoff: float
+    ddof: int
+    daily_min_nonzero: int
+    daily_min_window: int
+    weekly_min_nonzero: int
+    weekly_min_window: int
+    stockout_alpha: float
+    stockout_lookback_days: int
+    stockout_min_history_days: int
+    max_stockout_days: int
+    sensitivity_alphas: tuple[float, ...]
+    abc_window_weeks: int
+    abc_cuts: tuple[float, float]
+    hac_maxlags: int
+    pre_event_days: int
+
+
+def load_segment_config(path: Path | str | None = None, root: Path | str | None = None) -> SegmentConfig:
+    """Load ``configs/segment.yaml``; relative paths resolve against ``root`` (default: repo root)."""
+    path = Path(path) if path is not None else DEFAULT_SEGMENT_CONFIG
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with path.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    out, sbc, so = raw["outputs"], raw["sbc"], raw["stockouts"]
+    return SegmentConfig(
+        item_segments_path=root / out["item_segments"],
+        stockout_runs_path=root / out["stockout_runs"],
+        closure_days_path=root / out["closure_days"],
+        figures_dir=root / out["figures_dir"],
+        closure_max_ratio=float(raw["closures"]["max_ratio_to_median"]),
+        adi_cutoff=float(sbc["adi_cutoff"]),
+        cv2_cutoff=float(sbc["cv2_cutoff"]),
+        ddof=int(sbc["ddof"]),
+        daily_min_nonzero=int(sbc["daily"]["min_nonzero"]),
+        daily_min_window=int(sbc["daily"]["min_window"]),
+        weekly_min_nonzero=int(sbc["weekly"]["min_nonzero"]),
+        weekly_min_window=int(sbc["weekly"]["min_window"]),
+        stockout_alpha=float(so["alpha"]),
+        stockout_lookback_days=int(so["lookback_days"]),
+        stockout_min_history_days=int(so["min_history_days"]),
+        max_stockout_days=int(so["max_stockout_days"]),
+        sensitivity_alphas=tuple(float(a) for a in so["sensitivity_alphas"]),
+        abc_window_weeks=int(raw["abc"]["window_weeks"]),
+        abc_cuts=tuple(float(c) for c in raw["abc"]["cuts"]),
+        hac_maxlags=int(raw["uplift"]["hac_maxlags"]),
+        pre_event_days=int(raw["uplift"]["pre_event_days"]),
     )

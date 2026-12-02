@@ -1,0 +1,38 @@
+# Segmentation & EDA configuration — Phase 2
+# Input is the Phase 1 table (configs/data.yaml -> outputs.sales_long); never modified.
+# Paths are relative to the repository root.
+
+outputs:
+  item_segments: data/processed/item_segments.parquet
+  stockout_runs: data/processed/stockout_runs.parquet
+  closure_days: data/processed/closure_days.parquet
+  figures_dir: reports/figures
+
+closures:
+  max_ratio_to_median: 0.05     # store-day total < 5% of the median store-day total => closed
+
+sbc:                            # Syntetos–Boylan classification (D28)
+  adi_cutoff: 1.32
+  cv2_cutoff: 0.49
+  ddof: 0                       # population variance for CV² (D33)
+  daily:
+    min_nonzero: 10             # fewer non-zero days => "insufficient"
+    min_window: 56              # days
+  weekly:                       # full Walmart weeks only
+    min_nonzero: 10             # weeks
+    min_window: 8               # weeks
+
+stockouts:                      # suspected-stockout detector (flag only, D27)
+  alpha: 1.0e-4                 # flag a zero run if p0^k < alpha
+  lookback_days: 91             # p0 estimated from this many open days before the run
+  min_history_days: 28          # fewer open days of history => run not tested
+  max_stockout_days: 28         # flagged runs longer than this are "dormant", not "stockout"
+  sensitivity_alphas: [1.0e-3, 1.0e-4, 1.0e-5]
+
+abc:
+  window_weeks: 52              # revenue over the last 52 full Walmart weeks
+  cuts: [0.80, 0.95]            # cumulative revenue share boundaries A|B|C
+
+uplift:
+  hac_maxlags: 14               # Newey–West lags for event/SNAP regressions
+  pre_event_days: 3             # days before an event modelled separately

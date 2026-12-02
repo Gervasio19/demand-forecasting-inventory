@@ -21,3 +21,13 @@ def test_root_override(tmp_path):
     cfg = load_data_config(root=tmp_path)
     assert cfg.calendar_path == tmp_path.resolve() / "data" / "raw" / "calendar.csv"
     assert set(cfg.raw_files) == {"calendar", "sell_prices", "sales"}
+
+
+def test_segment_config_loads():
+    from dfio.config import load_segment_config
+
+    seg = load_segment_config()
+    assert seg.item_segments_path == REPO_ROOT / "data" / "processed" / "item_segments.parquet"
+    assert (seg.adi_cutoff, seg.cv2_cutoff, seg.ddof) == (1.32, 0.49, 0)
+    assert seg.stockout_alpha == 1e-4 and seg.max_stockout_days == 28
+    assert seg.abc_cuts == (0.80, 0.95) and seg.hac_maxlags == 14
