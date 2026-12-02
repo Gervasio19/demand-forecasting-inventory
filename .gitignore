@@ -17,6 +17,8 @@ artifacts/*
 *.txt.model
 reports/figures/*
 !reports/figures/.gitkeep
+# selected report figures are committed (D25)
+!reports/figures/phase2_*.png
 
 # ---- Python ----
 __pycache__/
