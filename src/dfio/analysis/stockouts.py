@@ -149,3 +149,32 @@ def alpha_sensitivity(
             }
         )
     return pd.DataFrame(rows)
+
+
+def stockout_runs_schema(alpha: float, max_stockout_days: int):
+    """Contract of ``stockout_runs.parquet``."""
+    import pandera.pandas as pa
+
+    return pa.DataFrameSchema(
+        {
+            "item_id": pa.Column("category"),
+            "run_type": pa.Column("category", pa.Check.isin(RUN_TYPES)),
+            "start_date": pa.Column("datetime64[ns]"),
+            "end_date": pa.Column("datetime64[ns]"),
+            "length_days": pa.Column("int16", pa.Check.ge(1)),
+            "p0": pa.Column("float32", pa.Check.in_range(0, 1, include_min=False, include_max=False)),
+            "log10_p": pa.Column("float32", pa.Check.lt(np.log10(alpha))),
+            "is_open_ended": pa.Column("bool"),
+        },
+        checks=[
+            pa.Check(lambda df: df["end_date"] >= df["start_date"], error="end_date before start_date"),
+            pa.Check(
+                lambda df: (df["run_type"] == "stockout") == (df["length_days"] <= max_stockout_days),
+                error="run_type must follow the stockout/dormant length split",
+            ),
+        ],
+        unique=["item_id", "start_date"],
+        strict=True,
+        ordered=True,
+        name="stockout_runs",
+    )
