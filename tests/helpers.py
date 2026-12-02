@@ -122,3 +122,54 @@ def write_config(root: Path, absolute: bool = False) -> Path:
     path = root / "data.yaml"
     path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
     return path
+
+
+def make_long(
+    series: dict[str, list[int]],
+    start: str = "2011-01-29",
+    launch_day: dict[str, int] | None = None,
+    store_id: str = "CA_1",
+) -> pd.DataFrame:
+    """Minimal Phase-1-shaped long table from per-item daily sales lists.
+
+    Items are categorised by their prefix (``FOODS_1_001`` -> cat FOODS, dept FOODS_1).
+    ``launch_day[item] = i`` makes the item inactive (no price) before day index ``i``.
+    Weeks follow the Walmart convention: 7-day blocks starting at ``start`` (a Saturday).
+    """
+    launch_day = launch_day or {}
+    n_days = len(next(iter(series.values())))
+    dates = pd.date_range(start, periods=n_days, freq="D")
+    frames = []
+    for item, values in sorted(series.items()):
+        assert len(values) == n_days
+        dept = item.rsplit("_", 1)[0]
+        active = [i >= launch_day.get(item, 0) for i in range(n_days)]
+        frames.append(
+            pd.DataFrame(
+                {
+                    "id": f"{item}_{store_id}_evaluation",
+                    "item_id": item,
+                    "dept_id": dept,
+                    "cat_id": dept.split("_")[0],
+                    "store_id": store_id,
+                    "date": dates,
+                    "wm_yr_wk": [11101 + i // 7 for i in range(n_days)],
+                    "sales": values,
+                    "sell_price": [2.0 if a else float("nan") for a in active],
+                    "is_active": active,
+                }
+            )
+        )
+    long = pd.concat(frames, ignore_index=True)
+    return long.astype(
+        {
+            "id": "category",
+            "item_id": "category",
+            "dept_id": "category",
+            "cat_id": "category",
+            "store_id": "category",
+            "wm_yr_wk": "int16",
+            "sales": "int16",
+            "sell_price": "float32",
+        }
+    )
