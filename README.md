@@ -49,7 +49,9 @@ cd demand-forecasting-inventory
 # 2. Install into an environment of your choice (a fresh venv is recommended)
 python -m venv .venv               # optional
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt    # pinned versions; also installs src/dfio in editable mode
+pip install -r requirements.txt    # direct deps, pinned; also installs src/dfio in editable mode
+# or, for an exact reproduction of the verified environment (incl. transitive deps):
+# pip install -r requirements-lock.txt
 
 # 3. Download the data (see docs/data_acquisition.md) into data/raw/
 
@@ -59,6 +61,12 @@ pytest
 # 5. Run the pipeline
 python -m dfio prepare             # Phase 1: validate raw files -> data/interim/ca1_sales_long.parquet
 ```
+
+**Dependency files.** `requirements.txt` lists the direct dependencies with exact pins — edit this
+one when adding a library. `requirements-lock.txt` is the full `pip freeze` of a clean venv built
+from it (Python 3.13, macOS) and pins every transitive package too; regenerate it after changing
+`requirements.txt` (fresh venv → `pip install -r requirements.txt` → `pip freeze --exclude-editable`,
+then keep the trailing `-e .`).
 
 `prepare` validates every input against the data contract, writes the long daily table
 (5,918,109 rows = 3,049 items × 1,941 days, ~17 MB Parquet) and a validation summary to
