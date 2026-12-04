@@ -173,3 +173,44 @@ def make_long(
             "sell_price": "float32",
         }
     )
+
+
+SYNTH_CATS = ["FOODS", "HOBBIES", "HOUSEHOLD"]
+
+
+def synth_item_ids(n: int) -> list[str]:
+    """Item ids cycling through the three categories: FOODS_1_000, HOBBIES_1_001, ..."""
+    return [f"{SYNTH_CATS[i % 3]}_1_{i:03d}" for i in range(n)]
+
+
+def make_backtest_data(
+    sales,
+    closed_days=(),
+    launch_day: dict[int, int] | None = None,
+    runs: pd.DataFrame | None = None,
+    holdout_start: int | None = None,
+):
+    """``BacktestData`` from an (n_items, n_days) sales matrix (rows named by ``synth_item_ids``).
+
+    ``closed_days`` are 0-based column indices; ``launch_day`` maps row -> first active column.
+    """
+    import numpy as np
+
+    from dfio.evaluation.data import build_backtest_data
+
+    sales = np.asarray(sales)
+    ids = synth_item_ids(sales.shape[0])
+    launch = {ids[r]: c for r, c in (launch_day or {}).items()}
+    long = make_long({i: list(map(int, row)) for i, row in zip(ids, sales)}, launch_day=launch)
+    dates = pd.date_range("2011-01-29", periods=sales.shape[1], freq="D")
+    closures = pd.DataFrame({"date": dates[list(closed_days)]})
+    if runs is None:
+        runs = pd.DataFrame(
+            {
+                "item_id": pd.Series([], dtype=str),
+                "run_type": pd.Categorical([], categories=["stockout", "dormant"]),
+                "start_date": pd.Series([], dtype="datetime64[ns]"),
+                "end_date": pd.Series([], dtype="datetime64[ns]"),
+            }
+        )
+    return build_backtest_data(long, closures, runs, holdout_start or sales.shape[1] + 1)
