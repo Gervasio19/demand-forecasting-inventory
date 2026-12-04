@@ -34,6 +34,11 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
             p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
             p.add_argument("--sensitivity", action="store_true", help="also run models.sensitivity variants")
+            p.add_argument(
+                "--figures-only",
+                action="store_true",
+                help="only regenerate reports/figures/phase3_*.png from the saved backtest tables",
+            )
     return parser
 
 
@@ -73,6 +78,16 @@ def run_backtest_cmd(args: argparse.Namespace) -> int:
     from dfio.forecasting.base import ForecastContractError, LeakageError
 
     cfg = load_backtest_config(args.backtest_config)
+    if args.figures_only:
+        from dfio.config import REPO_ROOT
+        from dfio.evaluation.plots import write_figures
+
+        if not (cfg.output_dir / "scoreboard.parquet").is_file():
+            print(f"backtest: FAILED - no backtest tables in {cfg.output_dir}; run without --figures-only first", file=sys.stderr)
+            return 1
+        for path in write_figures(cfg.output_dir, REPO_ROOT / "reports" / "figures", cfg.primary_scenario):
+            print(f"wrote {path}")
+        return 0
     models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else None
     try:
         report = backtest(
