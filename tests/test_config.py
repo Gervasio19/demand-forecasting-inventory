@@ -31,3 +31,32 @@ def test_segment_config_loads():
     assert (seg.adi_cutoff, seg.cv2_cutoff, seg.ddof) == (1.32, 0.49, 0)
     assert seg.stockout_alpha == 1e-4 and seg.max_stockout_days == 28
     assert seg.abc_cuts == (0.80, 0.95) and seg.hac_maxlags == 14
+
+
+def test_backtest_config_loads():
+    from dfio.config import load_backtest_config, parse_day
+
+    bt = load_backtest_config()
+    assert (bt.first_origin, bt.last_origin, bt.step_days, bt.horizon) == (1549, 1885, 28, 28)
+    assert (bt.holdout_start, bt.holdout_end) == (1914, 1941)
+    assert bt.last_origin + bt.horizon < bt.holdout_start
+    assert bt.quantiles == (0.5, 0.8, 0.9, 0.95, 0.99)
+    assert [w.length for w in bt.windows] == [7, 14, 28]
+    assert bt.primary_scenario == "A"
+    assert {s.name: s.fit_mask for s in bt.scenarios} == {"A": "base", "B": "causal", "C": "causal", "S": "base"}
+    assert bt.output_dir == REPO_ROOT / "data" / "processed" / "backtest"
+    assert parse_day("d_1913") == 1913
+
+
+def test_backtest_config_rejects_bad_quantiles(tmp_path):
+    import pytest
+    import yaml
+
+    from dfio.config import DEFAULT_BACKTEST_CONFIG, load_backtest_config
+
+    raw = yaml.safe_load(DEFAULT_BACKTEST_CONFIG.read_text())
+    raw["quantiles"] = [0.9, 0.5]
+    bad = tmp_path / "bt.yaml"
+    bad.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ValueError, match="strictly increasing"):
+        load_backtest_config(bad)

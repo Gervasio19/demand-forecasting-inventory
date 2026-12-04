@@ -141,3 +141,114 @@ def load_segment_config(path: Path | str | None = None, root: Path | str | None 
         hac_maxlags=int(raw["uplift"]["hac_maxlags"]),
         pre_event_days=int(raw["uplift"]["pre_event_days"]),
     )
+
+
+DEFAULT_BACKTEST_CONFIG: Path = REPO_ROOT / "configs" / "backtest.yaml"
+
+
+def parse_day(label: str | int) -> int:
+    """M5 day key ``d_123`` (or a plain int) -> 1-based day number."""
+    if isinstance(label, int):
+        return label
+    if not isinstance(label, str) or not label.startswith("d_") or not label[2:].isdigit():
+        raise ValueError(f"not an M5 day key: {label!r}")
+    return int(label[2:])
+
+
+@dataclass(frozen=True)
+class WindowSpec:
+    """Aggregate evaluation window: consecutive blocks of ``length`` days from origin + 1."""
+
+    name: str
+    length: int
+
+
+@dataclass(frozen=True)
+class ScenarioSpec:
+    """Evaluation scenario: which forecasts (fit mask) and which extra exclusions."""
+
+    name: str
+    fit_mask: str
+    exclude: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class BacktestConfig:
+    """Resolved Phase 3 configuration (rolling-origin backtest)."""
+
+    output_dir: Path
+    first_origin: int  # 1-based M5 day numbers
+    last_origin: int
+    step_days: int
+    horizon: int
+    window: str
+    holdout_start: int
+    holdout_end: int
+    quantiles: tuple[float, ...]
+    windows: tuple[WindowSpec, ...]
+    fit_masks: tuple[str, ...]
+    primary_scenario: str
+    scenarios: tuple[ScenarioSpec, ...]
+    dispersion_window: int
+    dispersion_clip: tuple[float, float]
+    default_models: tuple[str, ...]
+    model_params: dict
+    sensitivity_models: dict
+    slices: tuple[str, ...]
+    headline_levels: tuple[float, ...]
+
+
+FIT_MASKS = ("base", "causal")
+EXCLUSION_FLAGS = ("dormant_at_origin", "dormant_retro", "stockout_retro")
+
+
+def load_backtest_config(path: Path | str | None = None, root: Path | str | None = None) -> BacktestConfig:
+    """Load ``configs/backtest.yaml``; relative paths resolve against ``root`` (default: repo root)."""
+    path = Path(path) if path is not None else DEFAULT_BACKTEST_CONFIG
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with path.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    sch, mask, dist, models = raw["schedule"], raw["masking"], raw["distribution"], raw["models"]
+
+    quantiles = tuple(float(q) for q in raw["quantiles"])
+    if list(quantiles) != sorted(set(quantiles)) or not all(0 < q < 1 for q in quantiles):
+        raise ValueError(f"quantiles must be strictly increasing in (0, 1): {quantiles}")
+    fit_masks = tuple(mask["fit_masks"])
+    if not set(fit_masks) <= set(FIT_MASKS):
+        raise ValueError(f"unknown fit mask in {fit_masks}; allowed {FIT_MASKS}")
+    scenarios = tuple(
+        ScenarioSpec(name, str(s["fit_mask"]), tuple(s.get("exclude", []))) for name, s in mask["scenarios"].items()
+    )
+    for s in scenarios:
+        if s.fit_mask not in fit_masks or not set(s.exclude) <= set(EXCLUSION_FLAGS):
+            raise ValueError(f"scenario {s.name}: invalid fit mask or exclusion {s}")
+    if mask["primary"] not in {s.name for s in scenarios}:
+        raise ValueError(f"primary scenario {mask['primary']!r} is not defined")
+    windows = tuple(WindowSpec(str(w["name"]), int(w["length"])) for w in raw["windows"])
+    horizon = int(sch["horizon"])
+    for w in windows:
+        if horizon % w.length:
+            raise ValueError(f"window {w.name}: horizon {horizon} is not a multiple of {w.length}")
+
+    return BacktestConfig(
+        output_dir=root / raw["outputs"]["dir"],
+        first_origin=parse_day(sch["first_origin"]),
+        last_origin=parse_day(sch["last_origin"]),
+        step_days=int(sch["step_days"]),
+        horizon=horizon,
+        window=str(sch["window"]),
+        holdout_start=parse_day(raw["holdout"]["start"]),
+        holdout_end=parse_day(raw["holdout"]["end"]),
+        quantiles=quantiles,
+        windows=windows,
+        fit_masks=fit_masks,
+        primary_scenario=str(mask["primary"]),
+        scenarios=scenarios,
+        dispersion_window=int(dist["dispersion_window"]),
+        dispersion_clip=(float(dist["dispersion_clip"][0]), float(dist["dispersion_clip"][1])),
+        default_models=tuple(models["default"]),
+        model_params=dict(models.get("params", {})),
+        sensitivity_models=dict(models.get("sensitivity", {})),
+        slices=tuple(raw["slices"]),
+        headline_levels=tuple(float(q) for q in raw["headline_levels"]),
+    )
