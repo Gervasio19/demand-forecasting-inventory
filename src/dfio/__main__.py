@@ -85,7 +85,9 @@ def run_backtest_cmd(args: argparse.Namespace) -> int:
         if not (cfg.output_dir / "scoreboard.parquet").is_file():
             print(f"backtest: FAILED - no backtest tables in {cfg.output_dir}; run without --figures-only first", file=sys.stderr)
             return 1
-        for path in write_figures(cfg.output_dir, REPO_ROOT / "reports" / "figures", cfg.primary_scenario):
+        for path in write_figures(
+            cfg.output_dir, REPO_ROOT / "reports" / "figures", cfg.primary_scenario, list(cfg.default_models)
+        ):
             print(f"wrote {path}")
         return 0
     models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else None

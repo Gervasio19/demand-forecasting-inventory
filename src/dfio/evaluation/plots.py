@@ -180,12 +180,17 @@ def plot_scenarios(sb: pd.DataFrame, models: list[str], resolution: str = "14d")
     return fig
 
 
-def write_figures(out_dir: Path, fig_dir: Path, scenario: str = "A") -> list[Path]:
-    """Regenerate ``reports/figures/phase3_*.png`` from the saved backtest tables."""
-    sb = pd.read_parquet(out_dir / "scoreboard.parquet")
-    cal = pd.read_parquet(out_dir / "calibration.parquet")
-    po = pd.read_parquet(out_dir / "per_origin.parquet")
-    bb = pd.read_parquet(out_dir / "by_block.parquet")
+def write_figures(out_dir: Path, fig_dir: Path, scenario: str = "A", models: list[str] | None = None) -> list[Path]:
+    """Regenerate ``reports/figures/phase3_*.png`` from the saved backtest tables.
+
+    ``models`` restricts the figures (e.g. to the default models, leaving out sensitivity variants).
+    """
+    tables = {}
+    for name in ("scoreboard", "calibration", "per_origin", "by_block"):
+        t = pd.read_parquet(out_dir / f"{name}.parquet")
+        t["model"] = t["model"].astype(str)
+        tables[name] = t[t["model"].isin(models)] if models else t
+    sb, cal, po, bb = (tables[n] for n in ("scoreboard", "calibration", "per_origin", "by_block"))
     focus = list(FOCUS)
     figs = {
         "phase3_01_scoreboard.png": plot_scoreboard(sb, scenario),
