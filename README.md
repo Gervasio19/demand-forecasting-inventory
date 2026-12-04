@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 2 — EDA & demand segmentation ([findings](reports/phase2_eda.md)). Next: Phase 3 — evaluation harness + baselines.
+> **Status:** ✅ Phase 3 — evaluation harness + baselines ([scoreboard](reports/phase3_baselines.md)). Next: Phase 4 — thin end-to-end vertical slice.
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -24,6 +24,19 @@ level at the lowest total inventory cost — and how much does a better forecast
   days (depending on the detection threshold), but long "dormant" zero runs cover ~12 % and change the
   weekly demand class of 636 items — how to mask them is a Phase 3 decision.
 - **Rule-based closure:** the store is closed every Dec 25 (5 days, zero sales) and is open every other day.
+
+## Key findings, Phase 3 ([details](reports/phase3_baselines.md))
+
+- **Leakage-proof harness first:** 13 rolling origins (Apr 2015 – Mar 2016), point + quantile
+  forecasts for days and 7/14/28-day sums, a holdout that is never loaded, and a test that catches a
+  model reading the future.
+- **Baselines to beat:** simple exponential smoothing for the 14-day protection interval (wQL 0.185,
+  best at 9 of 13 origins) and a 28-day moving average × weekday index for daily accuracy (RMSSE
+  0.698, best at 12 of 13); Croston/SBA over-forecast by +6–12 % and lose almost everywhere.
+- **Window quantiles under-cover:** a 90 % quantile of 14-day demand covers only ~85–87 % — the
+  independent-days NB head ignores level uncertainty. Must be fixed before safety stock (Phase 6).
+- **Masking with hindsight is biased between models:** dropping retrospectively "dormant" days
+  would have made Croston the best model; the primary scenario masks only what a planner knows.
 
 ## Project structure
 
@@ -73,6 +86,9 @@ pytest
 # 5. Run the pipeline
 python -m dfio prepare             # Phase 1: validate raw files -> data/interim/ca1_sales_long.parquet
 python -m dfio segment             # Phase 2: closure days, stockout runs, item segments -> data/processed/
+python -m dfio backtest            # Phase 3: 13-origin backtest of 10 baselines -> data/processed/backtest/ (~6.5 min)
+python -m dfio backtest --sensitivity   # ... plus Croston/TSB smoothing-constant variants
+python -m dfio backtest --figures-only  # regenerate reports/figures/phase3_*.png from the saved tables
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
@@ -102,7 +118,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 0 | Discovery & requirements | ✅ |
 | 1 | Data acquisition & data contract | ✅ |
 | 2 | EDA & demand segmentation | ✅ |
-| 3 | Evaluation harness + baselines | ⏳ |
+| 3 | Evaluation harness + baselines | ✅ |
 | 4 | Thin end-to-end vertical slice | ⏳ |
 | 5 | ML forecasting (LightGBM, quantiles) | ⏳ |
 | 6 | Inventory policy design | ⏳ |
