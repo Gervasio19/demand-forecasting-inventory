@@ -26,10 +26,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment"):
+        if name in ("prepare", "segment", "backtest"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name == "segment":
+        if name in ("segment", "backtest"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
+        if name == "backtest":
+            p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
+            p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
+            p.add_argument("--sensitivity", action="store_true", help="also run models.sensitivity variants")
     return parser
 
 
@@ -62,6 +66,25 @@ def run_segment(config: str | None, segment_config: str | None) -> int:
     return 0
 
 
+def run_backtest_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import load_backtest_config, load_data_config, load_segment_config
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.evaluation.pipeline import backtest, format_backtest_summary
+    from dfio.forecasting.base import ForecastContractError, LeakageError
+
+    cfg = load_backtest_config(args.backtest_config)
+    models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else None
+    try:
+        report = backtest(
+            load_data_config(args.config), load_segment_config(args.segment_config), cfg, models, args.sensitivity
+        )
+    except (MissingInputError, DataContractError, ForecastContractError, LeakageError, KeyError) as err:
+        print(f"backtest: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_backtest_summary(report, cfg))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -72,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_prepare(args.config)
     if args.command == "segment":
         return run_segment(args.config, args.segment_config)
+    if args.command == "backtest":
+        return run_backtest_cmd(args)
     print(f"'{args.command}' is not implemented yet ({COMMANDS[args.command]}).")
     return 1
 
