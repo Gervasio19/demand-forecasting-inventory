@@ -1,0 +1,57 @@
+# Backtest configuration — Phase 3 (evaluation harness + baselines)
+# Inputs: Phase 1 table (configs/data.yaml) and Phase 2 outputs (configs/segment.yaml); never modified.
+# Paths are relative to the repository root. Decisions D45–D57 (docs/decision_log.md).
+
+outputs:
+  dir: data/processed/backtest
+
+schedule:                     # D45
+  first_origin: d_1549        # 2015-04-26 (Sunday): last day the forecaster sees
+  last_origin: d_1885         # 2016-03-27 (Sunday): its horizon ends on d_1913
+  step_days: 28
+  horizon: 28
+  window: expanding           # every origin fits on all history <= origin
+
+holdout:                      # dropped at load time; never scored in Phase 3
+  start: d_1914               # 2016-04-25
+  end: d_1941                 # 2016-05-22
+
+quantiles: [0.5, 0.8, 0.9, 0.95, 0.99]
+
+windows:                      # aggregate evaluation blocks, aligned to the review cycle (D50)
+  - {name: 7d, length: 7}     # blocks 1..4 (block 1 = protection interval for L = 0)
+  - {name: 14d, length: 14}   # blocks 1..2 (block 1 = R + L with L = 7)
+  - {name: 28d, length: 28}   # block 1    (R + L with L = 21)
+
+masking:                      # D46–D48
+  fit_masks: [base, causal]   # base = closures + pre-launch + before first sale; causal = base + dormant runs seen <= origin
+  primary: A
+  scenarios:                  # scenario -> forecasts used (fit mask) + extra evaluation exclusions
+    A: {fit_mask: base, exclude: []}
+    B: {fit_mask: causal, exclude: [dormant_at_origin]}
+    C: {fit_mask: causal, exclude: [dormant_retro]}
+    S: {fit_mask: base, exclude: [stockout_retro]}
+
+distribution:                 # D49
+  dispersion_window: 364      # fit-valid days used to estimate the NB1 dispersion d
+  dispersion_clip: [1.0, 50.0]
+
+models:
+  default: [naive, snaive7, ma28, ma28_dow, ses, ets_ana, croston, sba, tsb, tsb_poisson]
+  params:
+    ma28: {k: 28}
+    ma28_dow: {k: 28, profile_days: 364}
+    ses: {alpha_grid: [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3], fit_days: 364}
+    croston: {alpha: 0.1}
+    sba: {alpha: 0.1}
+    tsb: {alpha_b: 0.1, alpha_z: 0.1}
+    tsb_poisson: {alpha_b: 0.1, alpha_z: 0.1, head: poisson}
+    ets_ana: {fit_days: 728, n_jobs: 8, fit_masks: [base]}   # D55: base fit mask only
+  sensitivity:                # extra variants, run with --sensitivity
+    tsb_a005: {model: tsb, alpha_b: 0.05, alpha_z: 0.05}
+    tsb_a020: {model: tsb, alpha_b: 0.2, alpha_z: 0.2}
+    sba_a005: {model: sba, alpha: 0.05}
+    sba_a020: {model: sba, alpha: 0.2}
+
+slices: [cat_id, demand_class, demand_class_weekly, abc_class]
+headline_levels: [0.9, 0.95]
