@@ -66,9 +66,13 @@ def causal_dormant(
 def retro_day_flags(
     items: pd.Index, dates: pd.DatetimeIndex, closed: np.ndarray, runs: pd.DataFrame
 ) -> dict[str, np.ndarray]:
-    """(n, T) retrospective ``dormant_retro`` / ``stockout_retro`` day flags from Phase 2 runs."""
+    """(n, T) retrospective ``dormant_retro`` / ``stockout_retro`` day flags from Phase 2 runs.
+
+    Runs are clipped to ``dates`` (the backtest panel ends before the holdout, the runs do not).
+    """
     panel = _panel(items, dates, np.zeros((len(items), len(dates)), np.int8))
-    runs = runs[runs["item_id"].astype(str).isin(items)]
+    runs = runs[runs["item_id"].astype(str).isin(items) & (runs["start_date"] <= dates[-1])].copy()
+    runs["end_date"] = runs["end_date"].clip(upper=dates[-1])
     return {
         "dormant_retro": run_day_mask(panel, closed, runs, "dormant"),
         "stockout_retro": run_day_mask(panel, closed, runs, "stockout"),
