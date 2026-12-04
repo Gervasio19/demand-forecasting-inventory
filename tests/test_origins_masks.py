@@ -97,3 +97,17 @@ def test_retro_flags_from_runs():
     np.testing.assert_array_equal(f["dormant_retro"][0], [0, 0, 1, 1, 0, 1, 1, 0, 0, 0])
     np.testing.assert_array_equal(f["stockout_retro"][1], [1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
     assert not f["dormant_retro"][1].any()
+
+
+def test_retro_flags_clip_runs_beyond_the_panel():
+    items, dates, closed = _ctx(np.zeros((1, 10), np.int32))
+    runs = pd.DataFrame(
+        {
+            "item_id": ["I0", "I0"],
+            "run_type": pd.Categorical(["dormant", "dormant"]),
+            "start_date": [dates[7], dates[-1] + pd.Timedelta(days=3)],  # second run starts after the panel
+            "end_date": [dates[-1] + pd.Timedelta(days=20), dates[-1] + pd.Timedelta(days=9)],
+        }
+    )
+    f = retro_day_flags(items, dates, closed, runs)
+    np.testing.assert_array_equal(f["dormant_retro"][0], [0, 0, 0, 0, 0, 0, 0, 1, 1, 1])
