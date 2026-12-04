@@ -19,6 +19,7 @@ reports/figures/*
 !reports/figures/.gitkeep
 # selected report figures are committed (D25)
 !reports/figures/phase2_*.png
+!reports/figures/phase3_*.png
 
 # ---- Python ----
 __pycache__/

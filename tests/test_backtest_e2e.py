@@ -14,7 +14,7 @@ from dfio.evaluation.pipeline import TABLES, run_and_score
 
 SEG = load_segment_config()
 N_ITEMS, N_DAYS = 9, 260
-MODELS = ["naive", "snaive7", "ma28_dow", "tsb", "ets_ana"]
+MODELS = ["naive", "snaive7", "ma28_dow", "ses", "croston", "tsb", "ets_ana"]
 
 
 def _panel():
@@ -124,3 +124,11 @@ def test_rerun_is_identical(result, tmp_path):
     for model in MODELS:
         for table in ("forecasts_daily", "forecasts_window"):
             pd.testing.assert_frame_equal(read_model(cfg.output_dir, table, model), read_model(cfg2.output_dir, table, model))
+
+
+def test_figures_render_from_backtest_tables(result, tmp_path):
+    from dfio.evaluation.plots import write_figures
+
+    cfg, _, _ = result
+    paths = write_figures(cfg.output_dir, tmp_path / "figs")
+    assert len(paths) == 6 and all(p.stat().st_size > 10_000 for p in paths)
