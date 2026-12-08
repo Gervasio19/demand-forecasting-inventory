@@ -42,7 +42,7 @@ def test_holdout_is_not_loaded(inputs):
 def test_real_models_do_not_read_the_future(inputs):
     cfg, data, _ = inputs
     spec = ForecastSpec.build(cfg.horizon, cfg.quantiles, cfg.windows)
-    for name in ("snaive7", "ma28_dow", "tsb"):
+    for name in ("snaive7", "ma28_dow", "tsb", "ses"):  # ma28_dow / tsb / ses use the nb1_window head
         check_no_future_dependence(lambda d, n=name: build_model(n, cfg), data, 1773, spec, SEG, fit_mask="causal")
 
 

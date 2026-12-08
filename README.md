@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 3 — evaluation harness + baselines ([scoreboard](reports/phase3_baselines.md)). Next: Phase 4 — thin end-to-end vertical slice.
+> **Status:** ✅ Phase 3 + 3b: evaluation harness, baselines and a calibrated window quantile head ([scoreboard](reports/phase3_baselines.md)). Next: Phase 4, a thin end-to-end vertical slice.
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -30,11 +30,14 @@ level at the lowest total inventory cost — and how much does a better forecast
 - **Leakage-proof harness first:** 13 rolling origins (Apr 2015 – Mar 2016), point + quantile
   forecasts for days and 7/14/28-day sums, a holdout that is never loaded, and a test that catches a
   model reading the future.
-- **Baselines to beat:** simple exponential smoothing for the 14-day protection interval (wQL 0.185,
-  best at 9 of 13 origins) and a 28-day moving average × weekday index for daily accuracy (RMSSE
+- **Baselines to beat:** simple exponential smoothing for the 14-day protection interval (wQL 0.184,
+  best at 8 of 13 origins) and a 28-day moving average × weekday index for daily accuracy (RMSSE
   0.698, best at 12 of 13); Croston/SBA over-forecast by +6–12 % and lose almost everywhere.
-- **Window quantiles under-cover:** a 90 % quantile of 14-day demand covers only ~85–87 % — the
-  independent-days NB head ignores level uncertainty. Must be fixed before safety stock (Phase 6).
+- **Window quantiles needed their own uncertainty model:** treating the days of a window as
+  independent made a 90 % quantile of 14-day demand cover only ~85–87 %. Phase 3b estimates the
+  window dispersion from each model's own multi-step errors inside the history, and SES now covers
+  90.7 % (and within 2 pp in every ABC class) with no loss in accuracy. A residual gap is left for
+  items that restart after a dormant spell.
 - **Masking with hindsight is biased between models:** dropping retrospectively "dormant" days
   would have made Croston the best model; the primary scenario masks only what a planner knows.
 
@@ -86,8 +89,8 @@ pytest
 # 5. Run the pipeline
 python -m dfio prepare             # Phase 1: validate raw files -> data/interim/ca1_sales_long.parquet
 python -m dfio segment             # Phase 2: closure days, stockout runs, item segments -> data/processed/
-python -m dfio backtest            # Phase 3: 13-origin backtest of 10 baselines -> data/processed/backtest/ (~6.5 min)
-python -m dfio backtest --sensitivity   # ... plus Croston/TSB smoothing-constant variants
+python -m dfio backtest            # Phase 3: 13-origin backtest of 9 baselines -> data/processed/backtest/ (~6 min)
+python -m dfio backtest --optional --comparison --sensitivity  # ... plus ETS, old-window-head variants, smoothing-constant variants (~12.5 min)
 python -m dfio backtest --figures-only  # regenerate reports/figures/phase3_*.png from the saved tables
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)

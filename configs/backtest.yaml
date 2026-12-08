@@ -1,6 +1,6 @@
 # Backtest configuration — Phase 3 (evaluation harness + baselines)
 # Inputs: Phase 1 table (configs/data.yaml) and Phase 2 outputs (configs/segment.yaml); never modified.
-# Paths are relative to the repository root. Decisions D45–D62, Phase 3b D63–D70 (docs/decision_log.md).
+# Paths are relative to the repository root. Decisions D45–D62, Phase 3b D63–D71 (docs/decision_log.md).
 
 outputs:
   dir: data/processed/backtest
