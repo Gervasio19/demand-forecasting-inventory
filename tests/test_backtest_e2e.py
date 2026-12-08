@@ -14,7 +14,7 @@ from dfio.evaluation.pipeline import TABLES, run_and_score
 
 SEG = load_segment_config()
 N_ITEMS, N_DAYS = 9, 260
-MODELS = ["naive", "snaive7", "ma28_dow", "ses", "croston", "tsb", "ets_ana"]
+MODELS = ["naive", "snaive7", "ma28_dow", "ses", "croston", "tsb", "ets_ana", "ses_indep"]
 
 
 def _panel():
@@ -131,4 +131,12 @@ def test_figures_render_from_backtest_tables(result, tmp_path):
 
     cfg, _, _ = result
     paths = write_figures(cfg.output_dir, tmp_path / "figs")
-    assert len(paths) == 6 and all(p.stat().st_size > 10_000 for p in paths)
+    assert len(paths) == 7 and all(p.stat().st_size > 10_000 for p in paths)  # 7 = head comparison (ses_indep)
+
+
+def test_window_head_variant_shares_mean_and_daily_quantiles(result):
+    cfg, _, tables = result
+    new, old = (read_model(cfg.output_dir, "forecasts_daily", m) for m in ("ses", "ses_indep"))
+    pd.testing.assert_frame_equal(new, old)  # the head only changes window quantiles
+    chk = tables["calibration_check"]
+    assert set(chk["resolution"]) <= {"7d", "14d"} and {"under", "over"} <= set(chk.columns)

@@ -116,6 +116,47 @@ def plot_window_calibration_segments(cal: pd.DataFrame, model: str, levels=(0.9,
     return fig
 
 
+HEAD_PAIRS = (("ses", "ses_indep"), ("ma28_dow", "ma28_dow_indep"), ("tsb", "tsb_indep"))
+
+
+@styled
+def plot_window_head_comparison(
+    cal: pd.DataFrame, pairs=HEAD_PAIRS, levels=(0.9, 0.95), scenario: str = "A", tol: float = 0.02
+) -> Figure:
+    """Phase 3b: window coverage bands, independence head (grey) vs ``nb1_window`` (model colour)."""
+    rows = [(res, v) for res in ("7d", "14d", "28d") for v in ("all", "A", "B", "C")]
+    fig, axes = _fig(len(levels), len(pairs), size=(11, 7.2), sharey=True, sharex="row")
+    ys = np.arange(len(rows))[::-1]
+    for i, lv in enumerate(levels):
+        for j, (new, old) in enumerate(pairs):
+            ax = axes[i, j]
+            ax.axvspan(lv - tol, lv + tol, color=TEXT_2, alpha=0.10, lw=0)
+            ax.axvline(lv, color=TEXT_2, lw=0.9, ls="--")
+            for (res, val), y in zip(rows, ys):
+                dim = "all" if val == "all" else "abc_class"
+                for model, color, off, label in ((old, OTHER, 0.17, "independent days (Phase 3)"), (new, FOCUS.get(new, OTHER), -0.17, "nb1_window (3b)")):
+                    r = _sel(cal, scenario=scenario, resolution=res, slice_dim=dim, slice_value=val, model=model)
+                    r = r[np.isclose(r["level"], lv)]
+                    if r.empty:
+                        continue
+                    ax.hlines(y + off, r["cov_lower"], r["cov_upper"], color=color, lw=3.2, label=label if y == ys[0] else None)
+            ax.set_yticks(ys, [f"{res}  {'all items' if v == 'all' else 'ABC ' + v}" for res, v in rows])
+            for k in (3.5, 7.5):
+                ax.axhline(len(rows) - 1 - k, color=GRID, lw=0.8)
+            ax.grid(axis="y", visible=False)
+            ax.set_title(f"{new}, τ = {lv}")
+            if i == len(levels) - 1:
+                ax.set_xlabel("coverage bounds [P(y<q), P(y≤q)]")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    if handles:
+        fig.legend(handles, labels, loc="outside lower center", ncol=2, frameon=False)
+    fig.suptitle(
+        f"Scenario {scenario}, block 1: window quantile head before / after (shaded = τ ± {tol * 100:.0f} pp)",
+        fontsize=11, fontweight="bold", color=TEXT,
+    )
+    return fig
+
+
 @styled
 def plot_stability(po: pd.DataFrame, scenario: str = "A") -> Figure:
     """Per-origin daily RMSSE and 14-day wQL, focus models in colour."""
@@ -200,4 +241,8 @@ def write_figures(out_dir: Path, fig_dir: Path, scenario: str = "A", models: lis
         "phase3_05_horizon_decay.png": plot_horizon_decay(bb, scenario),
         "phase3_06_scenarios.png": plot_scenarios(sb, ["croston", "sba", "tsb", "ses"]),
     }
+    full_cal = pd.read_parquet(out_dir / "calibration.parquet")
+    full_cal["model"] = full_cal["model"].astype(str)
+    if full_cal["model"].isin([old for _, old in HEAD_PAIRS]).any():  # run with --comparison
+        figs["phase3_07_window_head.png"] = plot_window_head_comparison(full_cal)
     return [save_figure(fig, fig_dir / name) for name, fig in figs.items()]
