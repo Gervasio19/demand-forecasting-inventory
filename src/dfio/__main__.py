@@ -34,6 +34,10 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
             p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
             p.add_argument("--sensitivity", action="store_true", help="also run models.sensitivity variants")
+            p.add_argument("--optional", action="store_true", help="also run models.optional (ets_ana)")
+            p.add_argument(
+                "--comparison", action="store_true", help="also run models.comparison (old independence window head)"
+            )
             p.add_argument(
                 "--figures-only",
                 action="store_true",
@@ -93,7 +97,13 @@ def run_backtest_cmd(args: argparse.Namespace) -> int:
     models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else None
     try:
         report = backtest(
-            load_data_config(args.config), load_segment_config(args.segment_config), cfg, models, args.sensitivity
+            load_data_config(args.config),
+            load_segment_config(args.segment_config),
+            cfg,
+            models,
+            args.sensitivity,
+            optional=args.optional,
+            comparison=args.comparison,
         )
     except (MissingInputError, DataContractError, ForecastContractError, LeakageError, KeyError) as err:
         print(f"backtest: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)

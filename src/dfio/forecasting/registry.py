@@ -29,10 +29,15 @@ def _ets_class():
 
 
 def model_params(name: str, cfg: BacktestConfig) -> dict:
+    """Params of ``name``. A variant (sensitivity / comparison) starts from its base model's params
+    (``model: <base>``) and overrides them, so e.g. ``ses_indep`` keeps the SES alpha grid."""
     if name in cfg.model_params:
         return dict(cfg.model_params[name] or {})
-    if name in cfg.sensitivity_models:
-        return dict(cfg.sensitivity_models[name])
+    for group in (cfg.sensitivity_models, cfg.comparison_models):
+        if name in group:
+            variant = dict(group[name])
+            base = variant.get("model", name)
+            return {**dict(cfg.model_params.get(base) or {}), **variant}
     return {}
 
 
@@ -51,6 +56,8 @@ def build_model(name: str, cfg: BacktestConfig) -> Forecaster:
     kwargs = {k: v for k, v in params.items() if k not in HARNESS_KEYS}
     kwargs.setdefault("dispersion_window", cfg.dispersion_window)
     kwargs.setdefault("dispersion_clip", cfg.dispersion_clip)
+    kwargs.setdefault("window_head", cfg.window_head)
+    kwargs.setdefault("window_params", cfg.window_params)
     model = cls(**kwargs)
     model.name = name
     return model

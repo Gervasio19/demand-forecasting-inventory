@@ -191,9 +191,13 @@ class BacktestConfig:
     scenarios: tuple[ScenarioSpec, ...]
     dispersion_window: int
     dispersion_clip: tuple[float, float]
+    window_head: str
+    window_params: dict
     default_models: tuple[str, ...]
     model_params: dict
     sensitivity_models: dict
+    optional_models: tuple[str, ...]
+    comparison_models: dict
     slices: tuple[str, ...]
     headline_levels: tuple[float, ...]
 
@@ -246,9 +250,13 @@ def load_backtest_config(path: Path | str | None = None, root: Path | str | None
         scenarios=scenarios,
         dispersion_window=int(dist["dispersion_window"]),
         dispersion_clip=(float(dist["dispersion_clip"][0]), float(dist["dispersion_clip"][1])),
+        window_head=str(dist.get("window_head", "nb1")),
+        window_params=dict(dist.get("window_dispersion") or {}),
         default_models=tuple(models["default"]),
         model_params=dict(models.get("params", {})),
         sensitivity_models=dict(models.get("sensitivity", {})),
+        optional_models=tuple(models.get("optional", [])),
+        comparison_models=dict(models.get("comparison", {})),
         slices=tuple(raw["slices"]),
         headline_levels=tuple(float(q) for q in raw["headline_levels"]),
     )

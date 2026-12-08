@@ -1,6 +1,6 @@
 # Backtest configuration — Phase 3 (evaluation harness + baselines)
 # Inputs: Phase 1 table (configs/data.yaml) and Phase 2 outputs (configs/segment.yaml); never modified.
-# Paths are relative to the repository root. Decisions D45–D57 (docs/decision_log.md).
+# Paths are relative to the repository root. Decisions D45–D62, Phase 3b D63–D70 (docs/decision_log.md).
 
 outputs:
   dir: data/processed/backtest
@@ -35,18 +35,30 @@ masking:                      # D46–D48
 distribution:                 # D49
   dispersion_window: 364      # fit-valid days used to estimate the NB1 dispersion d
   dispersion_clip: [1.0, 50.0]
+  window_head: nb1_window     # D63: window dispersion from pseudo-origin window errors (nb1 = independent days)
+  window_dispersion:          # D64/D65: pre-registered, NOT tuned on the backtest
+    pseudo_days: 364          # pseudo-origins: last 364 days whose block ends <= origin
+    min_eff: 8                # n_eff = pseudo-origins / block length; below 8 -> category median
+    shrink_k: 10              # log(d_W/d) pooled toward the category median, weight n_eff/(n_eff+k)
+    max_ratio: 100            # sanity cap on d_W/d
 
 models:
-  default: [naive, snaive7, ma28, ma28_dow, ses, ets_ana, croston, sba, tsb, tsb_poisson]
+  default: [naive, snaive7, ma28, ma28_dow, ses, croston, sba, tsb, tsb_poisson]
+  optional: [ets_ana]         # D67: run with --optional (Phase 3 results kept in the report)
   params:
+    snaive7: {window_head: nb1}               # no level path (h-step != level x shape)
     ma28: {k: 28}
     ma28_dow: {k: 28, profile_days: 364}
     ses: {alpha_grid: [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3], fit_days: 364}
     croston: {alpha: 0.1}
     sba: {alpha: 0.1}
     tsb: {alpha_b: 0.1, alpha_z: 0.1}
-    tsb_poisson: {alpha_b: 0.1, alpha_z: 0.1, head: poisson}
-    ets_ana: {fit_days: 728, n_jobs: 8, fit_masks: [base]}   # D55: base fit mask only
+    tsb_poisson: {alpha_b: 0.1, alpha_z: 0.1, head: poisson, window_head: nb1}   # all-Poisson diagnostic
+    ets_ana: {fit_days: 728, n_jobs: 8, fit_masks: [base], window_head: nb1}   # D55: base fit mask only
+  comparison:                 # D68: old independence window head, run with --comparison (before/after)
+    ses_indep: {model: ses, window_head: nb1}
+    ma28_dow_indep: {model: ma28_dow, window_head: nb1}
+    tsb_indep: {model: tsb, window_head: nb1}
   sensitivity:                # extra variants, run with --sensitivity
     tsb_a005: {model: tsb, alpha_b: 0.05, alpha_z: 0.05}
     tsb_a020: {model: tsb, alpha_b: 0.2, alpha_z: 0.2}

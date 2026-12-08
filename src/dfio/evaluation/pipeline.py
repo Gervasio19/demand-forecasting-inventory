@@ -37,10 +37,13 @@ class BacktestReport:
     peak_memory_mb: float | None
 
 
-def resolve_models(cfg: BacktestConfig, models: list[str] | None, sensitivity: bool) -> list[str]:
+def resolve_models(
+    cfg: BacktestConfig, models: list[str] | None, sensitivity: bool, optional: bool = False, comparison: bool = False
+) -> list[str]:
     names = list(models) if models else list(cfg.default_models)
-    if sensitivity:
-        names += [m for m in cfg.sensitivity_models if m not in names]
+    for flag, group in ((optional, cfg.optional_models), (comparison, cfg.comparison_models), (sensitivity, cfg.sensitivity_models)):
+        if flag:
+            names += [m for m in group if m not in names]
     return names
 
 
@@ -95,9 +98,11 @@ def backtest(
     models: list[str] | None = None,
     sensitivity: bool = False,
     log=print,
+    optional: bool = False,
+    comparison: bool = False,
 ) -> BacktestReport:
     t0 = time.perf_counter()
-    names = resolve_models(cfg, models, sensitivity)
+    names = resolve_models(cfg, models, sensitivity, optional, comparison)
     data, segments = load_inputs(data_cfg, seg_cfg, cfg)
     log(f"backtest: {len(data.items)} items, {len(names)} models, data up to {data.dates[-1].date()} (holdout dropped)")
     run, tables = run_and_score(data, segments, cfg, seg_cfg, names, log)
