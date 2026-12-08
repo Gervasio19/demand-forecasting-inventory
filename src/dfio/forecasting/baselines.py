@@ -6,6 +6,12 @@ Every baseline is a ``MeanForecaster``: it produces
 2. a daily mean for the horizon,
 and the shared distribution head turns them into quantiles.
 
+For the ``nb1_window`` window head (D63) a model also exposes its **level path**
+(``pseudo_level_shape``): the forecast it would have made after any history day t for a later
+day s is ``level[t] · shape[s]``. Flat models (naive, MA, SES, Croston, SBA, TSB) read the level
+off the one-step path (the forecast for t + 1 is the level after t); ``ma28_dow`` multiplies the
+trailing mean by the weekday index. ``snaive7`` and ETS have no such path and use ``nb1``.
+
 Masked history days (``History.fit_mask == False``: pre-launch, before first sale, closures and,
 for the ``causal`` fit mask, dormant runs) are **skipped**: smoothing states are carried over
 unchanged, counters do not advance and averages ignore them.
@@ -22,26 +28,80 @@ from abc import abstractmethod
 import numpy as np
 
 from dfio.forecasting.base import Forecast, Forecaster, ForecastSpec, FutureCalendar, History
-from dfio.forecasting.heads import distribution_forecast, nb1_dispersion
+from dfio.forecasting.heads import (
+    WINDOW_HEADS,
+    WindowDispersionParams,
+    distribution_forecast,
+    nb1_dispersion,
+    pseudo_window_errors,
+    window_dispersion,
+)
 
 
 class MeanForecaster(Forecaster):
-    """Point model + shared NB1 (or Poisson) head."""
+    """Point model + shared distribution head (daily NB1 or Poisson; windows ``nb1`` or ``nb1_window``)."""
 
-    def __init__(self, head: str = "nb1", dispersion_window: int = 364, dispersion_clip=(1.0, 50.0)):
+    #: True if every h-step forecast equals the one-step forecast (level path = shifted one-step path)
+    flat_forecast: bool = False
+
+    def __init__(
+        self,
+        head: str = "nb1",
+        dispersion_window: int = 364,
+        dispersion_clip=(1.0, 50.0),
+        window_head: str = "nb1",
+        window_params: dict | WindowDispersionParams | None = None,
+    ):
+        if window_head not in WINDOW_HEADS:
+            raise ValueError(f"unknown window head {window_head!r}; known: {WINDOW_HEADS}")
+        if window_head == "nb1_window" and head == "poisson":
+            raise ValueError("window_head 'nb1_window' needs the nb1 daily head, not poisson")
         self.head = head
         self.dispersion_window = dispersion_window
         self.dispersion_clip = tuple(dispersion_clip)
+        self.window_head = window_head
+        self.window_params = (
+            window_params if isinstance(window_params, WindowDispersionParams) else WindowDispersionParams.from_dict(window_params)
+        )
+        if window_head == "nb1_window" and not self.has_level_path():
+            raise ValueError(f"{type(self).__name__} has no level path; use window_head 'nb1'")
 
     @abstractmethod
     def mean_paths(self, history: History, future: FutureCalendar) -> tuple[np.ndarray, np.ndarray]:
         """Return (in-sample one-step forecasts (n, T) with NaN where undefined, horizon mean (n, H))."""
 
+    def has_level_path(self) -> bool:
+        return self.flat_forecast or type(self).pseudo_level_shape is not MeanForecaster.pseudo_level_shape
+
+    def pseudo_level_shape(self, history: History, insample: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
+        """(level (n, T), shape (n, T) or None): forecast after day t for day s > t = level[t] · shape[s].
+
+        Default for flat models: level[t] = one-step forecast for t + 1 (made with data ≤ t). The last
+        column has no following day and is NaN; it is never a pseudo-origin (its block would end
+        after the origin).
+        """
+        if not self.flat_forecast:
+            raise NotImplementedError(f"{type(self).__name__} has no level path")
+        level = np.full(insample.shape, np.nan)
+        level[:, :-1] = insample[:, 1:]
+        return level, None
+
+    def window_dispersions(self, history: History, insample: np.ndarray, d: np.ndarray, spec: ForecastSpec) -> np.ndarray:
+        """(n, W) dispersion of each window block from pseudo-origin window errors (D63–D65)."""
+        level, shape = self.pseudo_level_shape(history, insample)
+        p = self.window_params
+        out = np.empty((len(d), len(spec.blocks)))
+        for i, b in enumerate(spec.blocks):
+            num, den, n_ps = pseudo_window_errors(history.sales, history.fit_mask, level, shape, b.start, b.end, p.pseudo_days)
+            out[:, i] = window_dispersion(d, history.cat_ids, num, den, n_ps, b.end - b.start, p)
+        return out
+
     def fit_predict(self, history: History, future: FutureCalendar, spec: ForecastSpec) -> Forecast:
         insample, mean = self.mean_paths(history, future)
         mean = np.nan_to_num(mean, nan=0.0)
         d = nb1_dispersion(history.sales, insample, history.fit_mask, self.dispersion_window, self.dispersion_clip)
-        return distribution_forecast(mean, d, future, spec, self.head)
+        window_d = self.window_dispersions(history, insample, d, spec) if self.window_head == "nb1_window" else None
+        return distribution_forecast(mean, d, future, spec, self.head, window_d)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -104,6 +164,7 @@ def _flat(level: np.ndarray, h: int) -> np.ndarray:
 
 class Naive(MeanForecaster):
     name = "naive"
+    flat_forecast = True
 
     def mean_paths(self, history, future):
         insample = _gather(history.sales, prev_valid_index(history.fit_mask))
@@ -137,6 +198,7 @@ class SeasonalNaive(MeanForecaster):
 
 class MovingAverage(MeanForecaster):
     name = "ma28"
+    flat_forecast = True
 
     def __init__(self, k: int = 28, **kw):
         super().__init__(**kw)
@@ -151,6 +213,7 @@ class MovingAverageDow(MovingAverage):
     """MA(k) level x category weekday index from the last ``profile_days`` days ≤ origin."""
 
     name = "ma28_dow"
+    flat_forecast = False
 
     def __init__(self, k: int = 28, profile_days: int = 364, **kw):
         super().__init__(k=k, **kw)
@@ -180,6 +243,13 @@ class MovingAverageDow(MovingAverage):
         insample = level_in * idx[:, history.weekday]
         return insample, level[:, None] * idx[:, future.weekday]
 
+    def pseudo_level_shape(self, history, insample):
+        """Level = trailing mean of the last k valid days ≤ t; shape = category weekday index."""
+        level_in, _ = trailing_valid_mean(history.sales, history.fit_mask, self.k)
+        level = np.full(level_in.shape, np.nan)
+        level[:, :-1] = level_in[:, 1:]
+        return level, self.weekday_index(history)[:, history.weekday]
+
 
 def ses_filter(sales: np.ndarray, valid: np.ndarray, alpha: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """SES one-step forecasts (n, T) and final level (n,); ``alpha`` is (n,) or scalar."""
@@ -204,6 +274,7 @@ class SES(MeanForecaster):
     """Simple exponential smoothing; alpha per item from a grid, minimising in-sample SSE."""
 
     name = "ses"
+    flat_forecast = True
 
     def __init__(self, alpha_grid=(0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3), fit_days: int = 364, **kw):
         super().__init__(**kw)
@@ -252,6 +323,7 @@ def croston_filter(sales: np.ndarray, valid: np.ndarray, alpha: float) -> tuple[
 
 class Croston(MeanForecaster):
     name = "croston"
+    flat_forecast = True
     correction = False
 
     def __init__(self, alpha: float = 0.1, **kw):
@@ -295,6 +367,7 @@ class TSB(MeanForecaster):
     """Teunter–Syntetos–Babai: demand probability updated every valid day, size on demand days."""
 
     name = "tsb"
+    flat_forecast = True
 
     def __init__(self, alpha_b: float = 0.1, alpha_z: float = 0.1, **kw):
         super().__init__(**kw)
