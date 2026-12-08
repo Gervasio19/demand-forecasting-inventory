@@ -250,3 +250,29 @@ def test_models_without_a_level_path_refuse_the_window_head():
         TSB(head="poisson", window_head="nb1_window")
     with pytest.raises(ValueError, match="unknown window head"):
         SES(window_head="empirical")
+
+
+# --------------------------------------------------------------------------- acceptance check
+
+
+def test_calibration_check_is_two_sided():
+    from dfio.evaluation.scoreboard import calibration_check, calibration_verdict
+
+    rows = []
+    # model "good": inside ±2 pp; "under": upper bound 3 pp short in ABC A; "wide": lower bound 3 pp above
+    for model, (lo, hi) in {"good": (0.85, 0.905), "under": (0.80, 0.87), "wide": (0.93, 0.96)}.items():
+        for dim, val in (("all", "all"), ("abc_class", "A")):
+            for res in ("7d", "14d", "28d"):
+                for lv in (0.9, 0.95):
+                    shift = lv - 0.9
+                    u = hi + shift if (model != "under" or dim == "abc_class") else 0.9 + shift
+                    rows.append(dict(scenario="A", resolution=res, slice_dim=dim, slice_value=val, model=model,
+                                     level=lv, cov_lower=lo + shift, cov_upper=u, n_obs=100.0))
+    cal = pd.DataFrame(rows)
+    check = calibration_check(cal, "A")
+    assert set(check["resolution"]) == {"7d", "14d"}  # 28d is reported elsewhere, not gated
+    v = calibration_verdict(check).set_index("model")
+    assert v.loc["good", "pass"] and v.loc["good", "over"] == 0
+    assert not v.loc["under", "pass"] and v.loc["under", "under"] == 4  # ABC A only, 2 windows x 2 levels
+    assert v.loc["under", "max_shortfall_pp"] == pytest.approx(3.0)
+    assert v.loc["wide", "pass"] and v.loc["wide", "over"] == 8  # flagged, not failed

@@ -182,6 +182,52 @@ def score_model(
     return rows
 
 
+CALIBRATION_TOLERANCE = 0.02  # D61 / D66: 2 pp
+
+
+def calibration_check(
+    cal: pd.DataFrame,
+    scenario: str,
+    resolutions=("7d", "14d"),
+    levels=(0.9, 0.95),
+    slice_dims=(ALL, "abc_class"),
+    tol: float = CALIBRATION_TOLERANCE,
+) -> pd.DataFrame:
+    """Two-sided calibration check on the block-1 window coverage bands (D61, D66).
+
+    ``under`` (the gate): the upper bound P(y ≤ q_τ) is more than ``tol`` below τ.
+    ``over`` (reported, not a gate): the lower bound P(y < q_τ) is more than ``tol`` above τ,
+    i.e. the quantile is too wide (excess safety stock).
+    """
+    sel = cal[
+        (cal["scenario"].astype(str) == scenario)
+        & cal["resolution"].astype(str).isin(resolutions)
+        & cal["slice_dim"].astype(str).isin(slice_dims)
+        & cal["level"].round(6).isin([round(x, 6) for x in levels])
+    ].copy()
+    for c in ("scenario", "resolution", "slice_dim", "slice_value", "model"):
+        sel[c] = sel[c].astype(str)
+    sel["under"] = sel["cov_upper"] < sel["level"] - tol - 1e-12
+    sel["over"] = sel["cov_lower"] > sel["level"] + tol + 1e-12
+    cols = ["model", "resolution", "level", "slice_dim", "slice_value", "cov_lower", "cov_upper", "n_obs", "under", "over"]
+    return sel[cols].sort_values(cols[:5]).reset_index(drop=True)
+
+
+def calibration_verdict(check: pd.DataFrame) -> pd.DataFrame:
+    """Per model: pass = no ``under`` cell; counts of under / over cells and the worst shortfall."""
+    g = check.assign(shortfall=check["level"] - check["cov_upper"]).groupby("model", sort=True)
+    out = pd.DataFrame(
+        {
+            "cells": g.size(),
+            "under": g["under"].sum().astype(int),
+            "over": g["over"].sum().astype(int),
+            "max_shortfall_pp": 100 * g["shortfall"].max(),
+        }
+    )
+    out["pass"] = out["under"] == 0
+    return out.reset_index()
+
+
 def exclusion_summary(daily: pd.DataFrame, item_origin: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
     """Per scenario: how many open item-days and how much actual demand its exclusions remove.
 

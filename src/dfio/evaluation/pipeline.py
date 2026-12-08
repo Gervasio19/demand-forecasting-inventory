@@ -22,11 +22,11 @@ from dfio.data.prepare import peak_memory_mb, write_parquet
 from dfio.evaluation.backtest import BacktestRun, run_backtest
 from dfio.evaluation.data import BacktestData, build_backtest_data
 from dfio.evaluation.origins import OriginSchedule
-from dfio.evaluation.scoreboard import build_scoreboard
+from dfio.evaluation.scoreboard import build_scoreboard, calibration_check, calibration_verdict
 from dfio.forecasting.base import ForecastSpec
 from dfio.forecasting.registry import build_model, model_fit_masks
 
-TABLES = ("scoreboard", "calibration", "per_origin", "by_block", "exclusions")
+TABLES = ("scoreboard", "calibration", "per_origin", "by_block", "exclusions", "calibration_check")
 
 
 @dataclass
@@ -68,6 +68,7 @@ def run_and_score(
     run = run_backtest(data, schedule, spec, models, fit_masks, seg_cfg, tmp, log)
     log("  scoring ...")
     tables = build_scoreboard(tmp, names, segments, cfg)
+    tables["calibration_check"] = calibration_check(tables["calibration"], cfg.primary_scenario, levels=cfg.headline_levels)
     for name in TABLES:
         write_parquet(tables[name], tmp / f"{name}.parquet")
     if out.exists():
@@ -130,4 +131,6 @@ def format_backtest_summary(report: BacktestReport, cfg: BacktestConfig) -> str:
         for res in ("daily", "14d"):
             lines.append(f"\nScenario {cfg.primary_scenario}, {res}, all items (sorted by wQL):")
             lines.append(headline(report.tables, cfg, res).to_string())
+        lines.append(f"\nWindow calibration check (7d/14d block 1, all + ABC, τ ∈ {cfg.headline_levels}, ±2 pp):")
+        lines.append(calibration_verdict(report.tables["calibration_check"]).to_string(index=False))
     return "\n".join(lines)
