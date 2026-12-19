@@ -6,9 +6,11 @@ window), horizon 28 days, scored days 2015-04-27 … 2016-04-24. The holdout d_1
 Reproduce: `python -m dfio backtest --optional --comparison --sensitivity` (≈ 12.5 min, 17 models:
 9 default + `ets_ana` + 3 old-head comparison variants + 4 sensitivity variants), figures with
 `python -m dfio backtest --figures-only`. Logic: `src/dfio/forecasting/`, `src/dfio/evaluation/`.
-Parameters: `configs/backtest.yaml`. Decisions: D45–D62, Phase 3b D63–D71 in
+Parameters: `configs/backtest.yaml`. Decisions: D45–D62, Phase 3b D63–D75 in
 [`docs/decision_log.md`](../docs/decision_log.md).
 
+> **Phase 3 closed 2026-12-19 (D75).** Phase 4 uses `ses` + `nb1_window`; read section 8 (caveats) first.
+>
 > **Phase 3b (2026-12-08) replaced the window quantile head** (section 3b, D63–D66). Every number
 > and figure in this report comes from the Phase 3b run. Daily metrics, point metrics (WAPE, bias,
 > RMSSE) and window *means* are identical to the Phase 3 run; only **window quantiles** (window wQL
@@ -46,7 +48,7 @@ numbers are scenario A, all items, 39,565 item-origins, 1,104,775 open item-days
 | 10 | Accuracy degrades with horizon: 7-day WAPE 0.36 (days 1–7) → 0.44 (days 22–28) for `ses`/`tsb`/`ets_ana`/`ma28_dow` | Review-cycle forecasts should be refreshed weekly; Phase 4 uses block 1 |
 | 11 | Long tail: daily wQL 0.38 (A items) vs 0.62 (B) vs 0.84 (C); RMSSE goes the other way (0.77 A, 0.60 C) because C items' naive scale is itself large relative to their volume | Report both volume-weighted (wQL, WAPE) and per-item scaled metrics (RMSSE) by ABC; the budget allocation (Phase 8) cannot ignore the tail |
 | 12 | Smoothing-constant sensitivity: TSB with α = 0.05 is marginally better than 0.1 (daily wQL 0.456 vs 0.460), α = 0.2 clearly worse (0.478); SBA is insensitive (0.478–0.481) | Slower smoothing is better for this store; keep α = 0.1 as the documented baseline, no tuning on the backtest |
-| 13 | **Phase 3b: the `nb1_window` head fixes most of it.** 14-day q0.9 upper bound: `ses` 0.871 → **0.907**, `tsb` 0.851 → 0.896, `ma28_dow` 0.844 → 0.891. Pre-registered gate (7d/14d, τ 0.9/0.95, all items + each ABC class, upper bound ≥ τ − 2 pp): **`ses` passes all 16 cells**. `tsb` and `ma28_dow` fail **one cell**, 14d q0.95 ABC C (0.927 / 0.922). That cell fails because items dormant at the origin get a near-zero mean, not because of the head. No over-coverage. Window wQL: 14d −0.3 to −3.5 %, 28d −3.4 to −7.0 %, 7d −0.4 to +1.1 % (gate: ≤ +2 %) | **D61 is resolved for `ses`**, the forecaster Phase 4 uses. `tsb` / `ma28_dow` meet the gate except for dormant-restart items in ABC C, a mean-model issue deferred to Phase 5 (D71). 28-day blocks remain 1–2 pp short (not gated) |
+| 13 | **Phase 3b: the `nb1_window` head fixes most of it.** 14-day q0.9 upper bound: `ses` 0.871 → **0.907**, `tsb` 0.851 → 0.896, `ma28_dow` 0.844 → 0.891. Pre-registered gate (7d/14d, τ 0.9/0.95, all items + each ABC class, upper bound ≥ τ − 2 pp): **`ses` PASSES** (16 / 16 cells). **`tsb` and `ma28_dow` FAIL** (15 / 16): 14d q0.95 in ABC C is 0.927 / 0.922 against 0.93. The shortfall comes from items with a **near-zero forecast mean that sell again**: items dormant at the origin account for 48 % / 41 % of it, and low-mean items that are not (yet) dormant for the rest. No over-coverage. Window wQL: 14d −0.3 to −3.5 %, 28d −3.4 to −7.0 %, 7d −0.4 to +1.1 % (gate: ≤ +2 %) | **D61 is resolved for `ses` only**, the forecaster Phase 4 uses. `tsb` / `ma28_dow` failed the gate. The cause is the mean model (a mean ≈ 0 makes every quantile 0), so it goes to Phase 5 as a restart-probability problem (D72, D74). 28-day blocks remain 1–2 pp short (not gated) |
 
 **Which baseline to beat (D62):** **`ses`** for the protection-interval decision (7/14-day sums, the
 quantity Phase 4/6 order on) and **`ma28_dow`** for daily accuracy. `ets_ana` adds nothing over them
@@ -249,26 +251,38 @@ scenario A, at τ = 0.9 and 0.95, all items and each ABC class (16 cells per mod
 
 **Result.** `ses` **passes all 16 cells**: the largest shortfall is 0.8 pp (14d, q0.95), there is no over-coverage, and over all slices
 (category, demand classes) the worst 14d q0.9 shortfall is 1.6 pp (weekly-erratic, was 6.5 pp). **`ma28_dow` and `tsb`
-pass 15 of 16** and fail the same cell, **14d q0.95 in ABC C**: the upper bound is 0.922 / 0.927 against
-0.93. No cell of any model is over-covered.
+FAIL the pre-registered gate**: they pass 15 of 16 cells and fail the same one, **14d q0.95 in ABC C**, with
+upper bounds of 0.922 / 0.927 against 0.93. They are recorded as failed (D72). No cell of any model is
+over-covered.
 
-**Why ABC C at 14d q0.95 fails.** These are not tuning results; they come from splitting the failing cell's own rows:
+**Why ABC C at 14d q0.95 fails (diagnosis, not tuning).** The failing cell's own rows, split by state at
+the origin. "Excess misses" are misses above the 5 % a calibrated q0.95 is allowed; shares are of the
+total shortfall against 0.95.
 
-| `tsb`, 14d q0.95, ABC C | cells | P(y ≤ q) | bias of the mean |
-|---|---|---|---|
-| dormant at the origin (no sale for > 28 days, D47) | 1,490 | 0.866 | −96 % |
-| all other item-origins | 9,782 | **0.936** | +6 % |
-| forecast mean ≤ 1 unit / 14 days | 3,060 | 0.826 | −80 % |
-| forecast mean > 3 units / 14 days | 5,677 | 0.97–0.99 | +3 to +17 % |
+| 14d q0.95, ABC C | cells (`tsb` / `ma28_dow`) | `tsb` P(y ≤ q) | `tsb` share of shortfall | `ma28_dow` P(y ≤ q) | `ma28_dow` share of shortfall |
+|---|---|---|---|---|---|
+| dormant at the origin (no sale > 28 days, D47) | 1,490 | 0.866 | **+1.11 pp (48 %)** | 0.861 | **+1.18 pp (41 %)** |
+| not dormant, forecast mean ≤ 1 unit / 14 days | 1,578 / 1,748 | 0.788 | +2.26 pp (97 %) | 0.787 | +2.53 pp (89 %) |
+| not dormant, mean > 1 | 8,204 / 8,034 | 0.964 | −1.05 pp (−45 %) | 0.962 | −0.88 pp (−31 %) |
+| **cell** | 11,272 | **0.927** | 2.33 pp | **0.922** | 2.83 pp |
 
-Items dormant at the origin get a mean of almost zero from `tsb` (its demand probability decays
-during the zero run) and from `ma28_dow` (a 28-day average of zeros), so their q0.95 is almost always 0
-(`tsb` P(y < q₀.₉₅) = 0.07, `ma28_dow` 0.00). 13 % of them sell more than that within 14 days,
-and a dispersion cannot widen a distribution whose mean is ≈ 0. Without
-those item-origins the cell passes (`tsb` 0.936, `ma28_dow` 0.931), and scenario B (which excludes
-them) also passes (0.936 / 0.933). `ses` keeps a higher level through zero runs (small α), which is
-why it passes. This is a **mean-model problem for dormant items that restart**, not a
-head-calibration problem. Phase 5's causal "days since last sale" feature is the place to fix it (D71).
+The shortfall is concentrated in items whose **forecast mean is near zero but that sell again**:
+- **Items dormant at the origin** get a mean of almost zero, from `tsb` because its demand
+  probability decays during the zero run and from `ma28_dow` because it averages 28 days of zeros. Their
+  q0.95 is almost always 0 (q0.95 > 0 for 8 % of these item-origins under `tsb`, 0 % under
+  `ma28_dow`), yet 14 % of them sell within the next 14 days. They explain 41–48 % of the shortfall.
+- **Items on a shorter zero run** (below the 28-day dormant threshold) are the other half.
+- Higher-volume items over-cover slightly and offset part of it.
+
+Without the dormant item-origins the cell would pass, but only just (`tsb` 0.936, `ma28_dow` 0.931).
+Scenario B, which excludes them, passes by the same margin (0.936 / 0.933).
+`ses` keeps a higher level through zero runs (small α), which is why it passes.
+
+A dispersion cannot widen a distribution whose mean is ≈ 0, so this is a **mean-model problem**:
+the missing piece is the probability that an item restarts. An additive-residual head (option a) could
+put a non-zero quantile on these items, but it would hide the problem, and choosing it after seeing
+these results would be selecting on the backtest. It was not tried (D72). The fix belongs in Phase 5
+(D74).
 
 **Window accuracy (wQL) did not get materially worse anywhere** (gate +2 %): the worst case is `ses` 7d in ABC A, +1.8 %.
 
@@ -321,8 +335,31 @@ short at q0.9 (`ses` 0.892, `tsb` 0.879, `ma28_dow` 0.872). The decay across blo
   ≤ τ + 2 pp) but are close to the limit.
 
 **Implication.** D61 is **resolved for `ses`**, the forecaster Phase 4 uses: its 7- and 14-day quantiles
-can drive safety stock. `tsb` and `ma28_dow` are usable except for dormant-restart items in ABC C;
-Phase 5 must re-run this gate (with the dormant-at-origin split) on any new model.
+can drive safety stock. **`tsb` and `ma28_dow` failed the gate** and must not drive safety stock until a
+Phase 5 model handles items that restart. Phase 5 must re-run this gate unchanged on any new model and
+also report it split into dormant-at-origin vs other item-origins.
+
+## 8. Caveats for Phase 4 (D73)
+
+Phase 4 uses `ses` with `nb1_window`. `ses` passes the calibration gate, but **its level decays slowly
+after an item stops selling** (it selects small α). Over the 3,144 item-origins that were dormant at the
+origin (14-day block 1, all ABC classes):
+
+| `ses`, items dormant at the origin | item-origins | what happens |
+|---|---|---|
+| no sale in the next 14 days | 2,549 (81 %) | mean 0.33 units / 14 days; q0.95 > 0 for **32 %** (Σ q0.95 = 3,013 units) |
+| sell again (restart) | 595 (19 %) | sold 9,085 units against a forecast of 267; q0.95 covers only **16 %** |
+
+A policy driven by `ses` will therefore **keep ordering for items that are off the shelf** (phantom
+stock, holding and waste cost). It will also **stock out when a dormant item restarts**, because its quantile
+is far below the restart volume.
+
+Neither effect is visible in the pooled service level, because dormant items are 8 % of item-origins
+and carry little volume. The Phase 4 simulation must therefore **report the dormant-at-origin group
+separately**: cost, units on hand, orders placed and service level for that group next to the rest,
+so that a weak policy for those items is not hidden by the average.
+
+
 
 ## 4. Stability across origins
 
@@ -415,9 +452,10 @@ backtest would be model selection on the evaluation data. This was confirmed in 
 
 ## Open issues
 
-1. **Window quantiles (D61 → D71).** Resolved for `ses` by `nb1_window` (section 3b). Still open:
-   (a) `tsb` / `ma28_dow` fail 14d q0.95 in ABC C by 2.3 / 2.8 pp because items dormant at the origin get
-   a mean ≈ 0. This is a mean-model problem, deferred to Phase 5 (causal "days since last sale").
+1. **Window quantiles (D61 → D71, D72).** Resolved for `ses` by `nb1_window` (section 3b). Still open:
+   (a) **`tsb` / `ma28_dow` FAILED the pre-registered gate** (14d q0.95, ABC C, 2.3 / 2.8 pp short against τ;
+   the gate allows 2 pp). The cause is a near-zero mean for items that sell again (41–48 % from items
+   dormant at the origin, the rest from shorter zero runs), see issue 8.
    (b) 28-day blocks are 1–2 pp short (not gated; relevant if L = 21). (c) `croston`/`sba` sit near the
    over-coverage edge. Every Phase 5 model must pass the same gate.
 2. **Holdout not yet used.** It is reserved for the final model; the backtest numbers above are
@@ -429,3 +467,11 @@ backtest would be model selection on the evaluation data. This was confirmed in 
 6. **Lead time L is still open (D07)**; 7/14/28-day blocks cover L = 0/7/21.
 7. Calibration bounds are wide at low volume (daily q0.5: 0.18–0.70), so daily calibration is a weak
    test; a randomised PIT would need the full predictive distribution (not persisted).
+8. **Phase 5: restart probability for dormant and near-zero items (D74).** Model the probability that an
+   item on a zero run sells again, for example with a hurdle / zero-inflated model (P(restart) × size) or
+   a causal "days since last sale" feature, so that the mean (and with it every quantile) is not ≈ 0 for
+   items that come back, and decays properly for items that do not. Acceptance: the **same
+   pre-registered D66 gate** (unchanged thresholds), reported for all items and split by
+   dormant-at-origin. The two-sided check must also show no over-coverage for items that stay off the
+   shelf.
+9. **Phase 4 must report the dormant-at-origin group separately** (D73, section 8).

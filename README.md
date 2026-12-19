@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 3 + 3b: evaluation harness, baselines and a calibrated window quantile head ([scoreboard](reports/phase3_baselines.md)). Next: Phase 4, a thin end-to-end vertical slice.
+> **Status:** ✅ Phase 3 closed (harness, baselines, calibrated window quantile head; [report](reports/phase3_baselines.md)). Next: Phase 4, a thin end-to-end vertical slice using SES + the `nb1_window` head.
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -35,9 +35,10 @@ level at the lowest total inventory cost — and how much does a better forecast
   0.698, best at 12 of 13); Croston/SBA over-forecast by +6–12 % and lose almost everywhere.
 - **Window quantiles needed their own uncertainty model:** treating the days of a window as
   independent made a 90 % quantile of 14-day demand cover only ~85–87 %. Phase 3b estimates the
-  window dispersion from each model's own multi-step errors inside the history, and SES now covers
-  90.7 % (and within 2 pp in every ABC class) with no loss in accuracy. A residual gap is left for
-  items that restart after a dormant spell.
+  window dispersion from each model's own multi-step errors inside the history. SES now covers
+  90.7 % and passes the pre-registered gate (within 2 pp at 7/14 days in every ABC class) with no loss
+  in accuracy. TSB and the weekday moving average **fail** it in one cell: items with a near-zero
+  mean that sell again. That is a forecasting problem, left to Phase 5.
 - **Masking with hindsight is biased between models:** dropping retrospectively "dormant" days
   would have made Croston the best model; the primary scenario masks only what a planner knows.
 
