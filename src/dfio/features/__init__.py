@@ -1,1 +1,1 @@
-"""Feature engineering: calendar, price and horizon-safe lag/rolling features. (Phase 3-5)"""
+"""Origin-anchored features for the ML forecaster (Phase 5)."""
