@@ -4,9 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 6 results are in and awaiting review ([report](reports/phase6_policy.md)): the cost-based target passes P1 and fails P2 (5 of 6 cost scenarios).
+> **Status:** Phase 6 ✅ complete ([report](reports/phase6_policy.md)): the cost-based target passes P1 and fails P2 (5 of 6 cost scenarios). Next: Phase 7.
 >
-> **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k), but not if margins are half as high or if old stock loses value.
+> **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k). **It reverses if old stock loses value:** the break-even is a loss of about 17 % of cost on stock older than 91 days (10 % for FOODS; post-hoc). It also fails with half the margin, and ties up $223k of stock at cost instead of $153k.
 >
 > **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.2 %), without needing future prices.
 >
@@ -73,10 +73,13 @@ level at the lowest total inventory cost — and how much does a better forecast
 All costs are hypothetical **[H]**.
 
 - **One target for all, but higher:** with costs proportional to price the best target is 99.2 % for every item. It costs less than
-  95 % overall, almost entirely because of the best sellers; on class C it costs 11 % more.
+  95 % overall (−$7.2k), unless stock older than 91 days loses more than about 17 % of its cost (post-hoc break-even).
+- **Different targets per item are suggested, not established:** in a post-hoc cut the gain comes from the best sellers, while
+  class C costs 11 % more.
+- **The better forecast is worth $7.3k (9.1 %)** against SES under the same cost-based rule (95 % CI $5.7k–9.0k, post-hoc).
 - **Ordering less often saves more:** a reorder point cuts order lines by 35 % and cost by another 7.4 %, if a line costs $0.20.
 - **Stock dormant items, but lightly:** a lower target for them is cheaper than the full target and than ordering nothing.
-- **Smoothing the targets does not pay**, and neither does a 98 % fill-rate target for lumpy items.
+- **No gain from the one smoothing variant tested** (changes capped at 20 % a week), nor from a 98 % fill-rate target for lumpy items.
 
 ## Project structure
 

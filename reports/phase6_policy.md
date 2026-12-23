@@ -4,8 +4,9 @@
 
 **Answer: a cost-based target beats the uniform 95 % under the base costs, but not under all of them.** Total hypothetical
 cost falls by **9.0 %** (−$7.2k, 95 % CI −$8.5k to −$5.7k): **P1 passes**. The direction holds in only five of six cost
-scenarios: **P2 fails**, on the low-margin one. The largest further saving comes from ordering less often (−7.4 %).
-If old stock loses value, the uniform 95 % target is the cheaper of the two.
+scenarios: **P2 fails**, on the low-margin one. **P1 also reverses if old stock loses value:** NV stops being cheaper once stock older
+than 91 days loses about **17 %** of its cost (post-hoc, section 1). NV ties up **$223k of stock at cost instead of $153k**.
+The largest further saving comes from ordering less often (−7.4 %).
 
 > **Read this first.** Every cost is hypothetical **[H]** (`configs/costs.yaml`); the dataset has prices but no costs.
 > Service is measured on observed (censored) sales, so it is optimistic (D85). One store, 44 weekly cycles (308 days), holdout
@@ -19,6 +20,28 @@ Rules D127–D144 were committed before any code and D145 before the first real 
 |---|---|
 | **P1** cost-based target cheaper than uniform τ = 0.95, CI entirely below 0 | ✅ **PASS**: −$7,163 (CI −8,487 to −5,706) |
 | **P2** same direction in all six ± 50 % scenarios, τ\* recomputed | ❌ **FAIL: 5 of 6**. Margin − 50 %: +$263 (CI −428 to +943) |
+
+**What P1 leaves out: write-off and working capital.** P1 was pre-registered without write-off. With it, the result reverses:
+
+| Stock older than 91 days loses [H] | 0 % (P1) | 50 % | 100 % |
+|---|---|---|---|
+| NV minus U95 | **−$7,163** | **+$14,166** | **+$35,495** |
+
+*Post-hoc, computed after the results were known:* for fixed policies the cost is linear in the share w that is lost, so NV and U95
+break even at one value of w.
+
+| | NV − U95 at w = 0 | Break-even w | 95 % CI |
+|---|---|---|---|
+| **All items** | −$7,163 | **16.8 %** | 13.4–20.5 % |
+| FOODS | −$2,846 | 9.8 % | 6.4–13.6 % |
+| HOUSEHOLD | −$2,071 | 20.1 % | 14.3–26.5 % |
+| HOBBIES | −$2,246 | 65.9 % | 40.4–99.2 % |
+
+FOODS has the least room, and food is also where old stock is most likely to lose value. The one 91-day rule is the same for all
+categories; real shelf lives are not in the data. Neither policy reacts to w here.
+
+**Working capital:** average stock at unit cost is **$153.0k for U95 and $223.0k for NV [H]**, +$70.0k or +46 %. The 25 % holding rate
+already charges for it, but the store must be able to fund it.
 
 - **P1 was partly predictable.** The Phase 5 tables already suggested it, and D136 recorded that before the run, together with
   the warning that margin − 50 % could reverse.
@@ -47,8 +70,9 @@ USD over 308 days [H]. All rows use the `lgbm` forecast except the last two.
 
 - **NV buys service with stock:** 46 % more stock value than U95, 73 % fewer lost units. It pays because a lost unit costs
   0.40 of its price and an extra unit held for one week only 0.0034.
-- **The better forecast is worth more at a high target:** `lgbm` is $1.6k cheaper than `ses` at τ = 0.95 (CI 0.1k to 3.1k) and
-  $7.3k cheaper at τ\* (CI 5.7k to 9.0k).
+- **Value of the forecast in money (post-hoc):** with the same NV rule, `lgbm` costs **$7,279 less than `ses` (−9.1 %, 95 % CI
+  $5,737 to $9,006)**, from the same paired item bootstrap as P1. At τ = 0.95 the gap is $1,558 (CI 61 to 3,099). Part of the gap at
+  τ\* reflects the weak tail of `ses`, mainly on dormant items (section 7).
 
 ## 3. Should targets differ by item?
 
@@ -67,8 +91,9 @@ Total cost [H] by segment:
 | Weekly erratic (127) | 3,656 | 3,549 | **3,262** |
 | Weekly lumpy (176) | 3,374 | 3,072 | **2,763** |
 
-- **Yes, but the price-proportional ratio cannot deliver it.** The gain of NV comes almost entirely from class A; on class C
-  it costs 11 % *more* than U95.
+- **Suggested, not established.** The gain of NV comes almost entirely from class A, and on class C it costs 11 % *more* than U95.
+  This is a post-hoc cut by segment: no policy with targets per segment was pre-registered or run. The
+  price-proportional ratio cannot produce such differences by itself.
 - **The cost per order line separates the items.** The reorder point waits longer for cheap items. RSS is the cheapest of the three in every
   segment, with 35 % fewer order lines (19 per item against 30). Its price is service: fill rate −0.24 pp, and
   −0.96 pp on class C.
@@ -100,8 +125,8 @@ Total cost of the store when stock older than 91 days loses part of its cost [H]
 
 - **Yes, but lightly.** Ordering nothing is not clearly worse than NV (+$0.9k, CI −0.02k to +2.0k). A lower target for dormant
   items is cheaper than both, **even without any write-off** (WO50 −$1.4k against NV, CI −1.7k to −1.1k).
-- **A likely reason, not tested:** the formula assumes that excess stock shrinks next week's order. A dormant item places no
-  next order, so the unit stays much longer than one cycle.
+- **Likely reason, not tested:** Co charges an excess unit for one cycle, because it normally shrinks next week's order. A dormant
+  item places no next order, so its excess stays for many cycles.
 - **With write-off, P1's conclusion reverses:** NV costs $14.2k (50 %) and $35.5k (100 %) more than U95, because NV does not
   account for the loss and only the dormant rules react to it.
 - **Most stranded stock was bought before the item stopped selling.** With no dormant orders at all (DZ), 78 % of NV's
@@ -109,9 +134,10 @@ Total cost of the store when stock older than 91 days loses part of its cost [H]
 
 ## 5. Does damping the targets pay off?
 
-**No.** Capping weekly changes at 20 % cuts the volatility of S from 0.102 to 0.086 and stock value by 2.4 %, but lost units rise
+**Not in the one variant tested.** Capping weekly changes at 20 % in both directions cuts the volatility of S from 0.102 to 0.086 and stock value by 2.4 %, but lost units rise
 by 36 % and total cost by **$2.9k (CI 1.0k to 6.0k)**. With a shortage about 119 times as expensive as a week of
-holding, slow reactions to real increases cost more than the excess stock they avoid.
+holding, slow reactions to real increases cost more here than the excess stock they avoid. Other caps, or a cap on increases or
+decreases only, were not tested.
 
 ## 6. Sensitivity
 
@@ -172,8 +198,11 @@ P(y ≤ q), on 13 backtest origins / 51 weekly reviews:
 
 ## 9. Implications
 
-- **Phase 7:** carry U95, NV and RSS forward. NV depends most on the assumptions, so test it against random lead times and cost
-  errors. A combined RSS + WO50 policy is a hypothesis to pre-register, not a result.
+- **When to use NV:** when stock loses little value, margins are not thin and working capital is available. Otherwise stay near U95.
+- **Phase 7:** carry U95, NV, RSS and **RSS + WO50** forward. The last one is **selected after seeing Phase 6** and must be labelled so.
+  Phase 7 reuses the same demand, so it is a stress test, not an independent confirmation.
+- **Hypothesis, untested:** the critical ratio ignores that lost demand does not deplete stock, which biases S upward. The bias is
+  probably worst for slow and lumpy class C items, where NV loses to U95.
 - **Phase 8:** show the cost inputs and let the planner change them. Always show service next to cost, and flag class C and
   dormant items, where a high target pays least.
 

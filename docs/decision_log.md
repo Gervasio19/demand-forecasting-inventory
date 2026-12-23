@@ -244,3 +244,15 @@ Phase 6 results — 2026-12-23. Recorded after the only real run; no rule was ch
 | D149 | **Tail coverage (D139): no `lgbm` cell is materially below τ.** 14d coverage at 0.992 is 99.0 % overall and 98.6–98.7 % on class A, so the policy effectively runs at about 0.990. `ses` is materially below (97.8 % overall, 86–87 % for dormant items) | P1 stands with a slightly lower effective τ |
 | D150 | **No combined policy (RSS + WO50) was run.** It is a hypothesis for a later phase and must be pre-registered there | Combining the winners after seeing them would be selection on the results |
 
+Phase 6 review and closure — 2026-12-23. Reporting only: no new simulation, P1 and P2 unchanged.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D151 | **The write-off reversal is stated wherever P1 is headlined.** Post-hoc break-even: NV and U95 cost the same when stock older than 91 days loses **w = 16.8 %** of its cost (CI 13.4–20.5 %); FOODS 9.8 % (6.4–13.6 %), HOUSEHOLD 20.1 % (14.3–26.5 %), HOBBIES 65.9 % (40.4–99.2 %). Formula: w = −(NV − U95 at w = 0) / (NV − U95 write-off at 100 %), linear because the policies do not change with w. Checked with a separate first-in-first-out count on the daily ledgers, which matches the pipeline exactly | P1 alone overstates the case for NV |
+| D152 | **Working capital:** average stock at unit cost $153.0k for U95, $223.0k for NV [H], +46 % | The price of the higher target |
+| D153 | **Two claims softened.** "Targets should differ by item" is suggested by a post-hoc segment cut, not established. "Smoothing does not pay" holds only for the 20 % two-sided variant tested. This also qualifies the wording of D147 | Neither was a pre-registered test |
+| D154 | **Value of the forecast (post-hoc):** `lgbm` NV costs $7,279 less than `ses` NV (−9.1 %, CI 5,737 to 9,006, paired item bootstrap of D86). `ses` is materially below τ in this tail (D149), which explains part of the gap | The forecast gain in money, not only in stock |
+| D155 | **Review answers.** (1) Use NV when stock loses little value, margins are not thin and working capital is available. (2) τ\* is an approximation that ignores that lost demand does not deplete stock, which biases S upward; probably worst for slow and lumpy class C items (hypothesis, untested). (3) WO50 beats NV without write-off because dormant excess stays for many cycles while Co charges only one | Recorded from the review |
+| D156 | **Phase 7 includes RSS + WO50, labelled as selected after seeing Phase 6** (completes D150), next to U95, NV and RSS. Phase 7 reuses the same demand: it is a **stress test, not independent confirmation** | Selection on the same data cannot confirm itself |
+
+Phase 6 closure — 2026-12-23.
