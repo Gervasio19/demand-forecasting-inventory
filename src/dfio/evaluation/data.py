@@ -138,3 +138,19 @@ def future_at(data: BacktestData, origin: int, horizon: int, rows: np.ndarray | 
         days=None if data.days is None else data.days[lo:hi],
         price=data.price[rows, lo:hi] if rows is not None and data.price.size else None,
     )
+
+
+def data_until(data: BacktestData, day: int) -> BacktestData:
+    """The same panel without anything after 1-based ``day`` (tuning must not see later days, D103)."""
+    if not 1 <= day <= data.n_days:
+        raise ValueError(f"d_{day} outside the backtest data (1..{data.n_days})")
+    return replace(
+        data,
+        dates=data.dates[:day],
+        sales=data.sales[:, :day],
+        active=data.active[:, :day],
+        price=data.price[:, :day] if data.price.size else data.price,
+        closed=data.closed[:day],
+        retro={k: v[:, :day] for k, v in data.retro.items()},
+        days=None if data.days is None else data.days[:day],
+    )

@@ -13,6 +13,7 @@ COMMANDS = {
     "prepare": "Phase 1 - validate raw M5 files and build the CA_1 long-format Parquet table",
     "segment": "Phase 2 - closure days, suspected stockout runs and per-item demand segments",
     "backtest": "Phase 3 - run rolling-origin backtests for forecasting models",
+    "tune-lgbm": "Phase 5 - choose LightGBM hyperparameters on data before the first backtest origin, or rehearse",
     "optimize": "Phase 6 - compute inventory policy parameters",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
@@ -26,9 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
@@ -43,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
                 "--figures-only",
                 action="store_true",
                 help="only regenerate reports/figures/phase4_*.png from the saved simulation tables",
+            )
+        if name == "tune-lgbm":
+            p.add_argument("--lgbm-config", default=None, help="Phase 5 config (default: configs/lgbm.yaml)")
+            p.add_argument(
+                "--rehearsal", action="store_true", help="run the frozen forecaster at the rehearsal origins instead (D104)"
             )
         if name == "backtest":
             p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
@@ -170,6 +176,48 @@ def run_simulate_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_tune_cmd(args: argparse.Namespace) -> int:
+    import yaml
+
+    from dfio.config import load_backtest_config, load_data_config, load_lgbm_config, load_segment_config
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.data.prepare import peak_memory_mb
+    from dfio.evaluation.pipeline import load_inputs
+    from dfio.forecasting.tune import Tuner, rehearse, write_report
+
+    cfg, seg_cfg, bt = load_lgbm_config(args.lgbm_config), load_segment_config(args.segment_config), load_backtest_config()
+    if args.rehearsal and cfg.frozen is None:
+        print("tune-lgbm: FAILED - nothing is frozen yet; run without --rehearsal first", file=sys.stderr)
+        return 1
+    try:
+        data, segments = load_inputs(load_data_config(args.config), seg_cfg, bt)
+    except (MissingInputError, DataContractError) as err:
+        print(f"tune-lgbm: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+
+    def log(msg: str) -> None:
+        print(msg, flush=True)
+
+    if args.rehearsal:
+        table, summary = rehearse(data, segments, cfg, bt, seg_cfg, log)
+        path = cfg.tuning_report.with_name("phase5_rehearsal.json")
+        write_report({**summary, "origins": list(cfg.rehearsal_origins), "calibration": table.to_dict("records")}, path)
+        print(table.round(3).to_string(index=False))
+        print(summary)
+        verdict = "STOP: calibration is clearly broken (D104)" if summary["broken_cells"] else "OK: no cell breaks the stop rule"
+        print(f"{verdict}; wrote {path}; peak memory {peak_memory_mb()} MB")
+        return 2 if summary["broken_cells"] else 0
+    report = Tuner(data, cfg, seg_cfg, bt.quantiles, log).run()
+    write_report(report, cfg.tuning_report)
+    for name in ("screen", "final"):
+        print(f"\n{name}:")
+        for r in report[name]:
+            print("  " + ", ".join(f"{k}={v}" for k, v in r.items() if k not in ("fold_scores", "score_by_rounds")))
+    print(f"\nwrote {cfg.tuning_report} in {report['runtime_s']:.0f}s, peak memory {peak_memory_mb()} MB (main process)")
+    print("copy into configs/lgbm.yaml:\n" + yaml.safe_dump({"frozen": report["frozen"]}, sort_keys=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -184,6 +232,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_backtest_cmd(args)
     if args.command == "simulate":
         return run_simulate_cmd(args)
+    if args.command == "tune-lgbm":
+        return run_tune_cmd(args)
     print(f"'{args.command}' is not implemented yet ({COMMANDS[args.command]}).")
     return 1
 
