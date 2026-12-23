@@ -58,6 +58,9 @@ models:
     # Phase 5 (configs/lgbm.yaml): run with --models; base fit mask only, so absent from scenarios B and C
     lgbm: {fit_masks: [base]}
     lgbm_noprice: {model: lgbm, fit_masks: [base], future_price: false}   # ablation (D105)
+    # diagnostics (D120): the head not selected by D119 runs under its label and never counts toward C1-C4
+    lgbm_diag_base: {model: lgbm, fit_masks: [base], dormant_head: base}
+    lgbm_diag_hurdle: {model: lgbm, fit_masks: [base], dormant_head: hurdle}
   comparison:                 # D68: old independence window head, run with --comparison (before/after)
     ses_indep: {model: ses, window_head: nb1}
     ma28_dow_indep: {model: ma28_dow, window_head: nb1}

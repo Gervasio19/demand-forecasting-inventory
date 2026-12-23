@@ -383,6 +383,7 @@ class LgbmConfig:
     rehearsal_origins: tuple[int, ...]
     rehearsal_max_shortfall: float
     frozen: FrozenParams | None
+    dormant_head: str = "base"  # window quantiles of dormant items: "base" (D102) or "hurdle" (D117), chosen by D119
 
     def cutoff(self, day: int) -> int:
         """Latest training cutoff ≤ ``day`` on the grid anchor + k · step (k may be negative)."""
@@ -420,7 +421,10 @@ def load_lgbm_config(path: Path | str | None = None, root: Path | str | None = N
         frozen=None
         if frozen is None
         else FrozenParams(dict(frozen["params"]), tuple(int(r) for r in frozen["rounds"]), bool(frozen["item_id"])),
+        dormant_head=str(raw.get("dormant_head", "base")),
     )
+    if cfg.dormant_head not in ("base", "hurdle"):
+        raise ValueError(f"dormant_head must be 'base' or 'hurdle', not {cfg.dormant_head!r}")
     if cfg.step_days % 7:
         raise ValueError("cutoffs must be whole weeks apart")
     if max(cfg.tuning_folds) + 28 > cfg.anchor or max(cfg.rehearsal_origins) + 28 > cfg.anchor:

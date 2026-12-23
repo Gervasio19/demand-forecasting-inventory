@@ -16,8 +16,10 @@ from dfio.analysis.plots import CLASS_COLORS, TEXT, TEXT_2, _fig, save_figure, s
 from dfio.config import BacktestConfig
 from dfio.data.prepare import write_parquet
 from dfio.evaluation.criteria import criteria_summary, criteria_table, dormant_calibration, target_stability
+from dfio.evaluation.side_effects import dormant_side_effects
 
 CANDIDATES = ("lgbm", "lgbm_noprice")  # primary candidate first (D105)
+DIAGNOSTICS = ("lgbm_diag_base", "lgbm_diag_hurdle")  # the head D119 did not select: never enters the criteria (D120)
 TABLES = ("criteria", "criteria_summary", "dormant_calibration", "stability")
 # model -> (hue, marker, line); the ablation is a dashed variant of the candidate's hue
 MODEL_STYLE = {
@@ -28,12 +30,12 @@ MODEL_STYLE = {
 }
 
 
-def evaluate(backtest_dir: Path, simulation_dir: Path, segments: pd.DataFrame, bt: BacktestConfig) -> dict[str, pd.DataFrame]:
+def evaluate(backtest_dir: Path, simulation_dir: Path, segments: pd.DataFrame, bt: BacktestConfig, tau: float = 0.95) -> dict[str, pd.DataFrame]:
     """Criteria tables for every candidate present, dormant calibration and target stability."""
     t = {n: pd.read_parquet(backtest_dir / f"{n}.parquet") for n in ("scoreboard", "per_origin", "calibration_check")}
     savings = pd.read_parquet(simulation_dir / "tradeoff_secondary.parquet")
     drivers = sorted(p.stem.removeprefix("driver=") for p in (simulation_dir / "cycles").glob("driver=*.parquet"))
-    models = [m for m in ("ses", *CANDIDATES) if (backtest_dir / "forecasts_window" / f"model={m}").is_dir()]
+    models = [m for m in ("ses", *CANDIDATES, *DIAGNOSTICS) if (backtest_dir / "forecasts_window" / f"model={m}").is_dir()]
     dormant = dormant_calibration(backtest_dir, models, segments, bt.quantiles)
     criteria = pd.concat(
         [
@@ -48,6 +50,7 @@ def evaluate(backtest_dir: Path, simulation_dir: Path, segments: pd.DataFrame, b
         "criteria_summary": criteria_summary(criteria),
         "dormant_calibration": dormant,
         "stability": target_stability(simulation_dir, drivers),
+        "side_effects": dormant_side_effects(backtest_dir, simulation_dir, models, bt.quantiles, tau),
     }
 
 

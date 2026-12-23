@@ -46,6 +46,13 @@ class _Sums:
         return cls(np.zeros(n), np.zeros(n), np.zeros(n))
 
 
+def check_causal(f: OofForecast, t: int) -> None:
+    if f.cutoff > f.origin:
+        raise LeakageError(f"out-of-fold model of d_{f.cutoff} was trained after its forecast day d_{f.origin}")
+    if f.origin + f.last_step > t:
+        raise LeakageError(f"residuals of d_{f.origin} reach d_{f.origin + f.last_step}, after the origin d_{t}")
+
+
 def residual_sums(
     oof: list[OofForecast], sales: np.ndarray, valid: np.ndarray, t: int, start: int, end: int, windowed: bool
 ) -> tuple[_Sums, _Sums]:
@@ -57,10 +64,7 @@ def residual_sums(
     n = len(sales)
     out = (_Sums.zeros(n), _Sums.zeros(n))
     for f in oof:
-        if f.cutoff > f.origin:
-            raise LeakageError(f"out-of-fold model of d_{f.cutoff} was trained after its forecast day d_{f.origin}")
-        if f.origin + f.last_step > t:
-            raise LeakageError(f"residuals of d_{f.origin} reach d_{f.origin + f.last_step}, after the origin d_{t}")
+        check_causal(f, t)
         if start + 1 < f.first_step or end > f.last_step:
             continue
         cols = np.arange(f.origin + start, f.origin + end)
@@ -122,16 +126,19 @@ def state_dispersions(
 
 
 def _block_sums(oof, sales, valid, t, start, end) -> tuple[_Sums, _Sums]:
-    """Residual sums of a block; a block that spans both step buckets joins the two forecasts of a Sunday."""
+    return residual_sums(block_forecasts(oof, start, end), sales, valid, t, start, end, windowed=True)
+
+
+def block_forecasts(oof: list[OofForecast], start: int, end: int) -> list[OofForecast]:
+    """Forecasts covering a block; one that spans both step buckets joins the two forecasts of a Sunday."""
     first = {f.origin: f for f in oof if f.first_step == 1}
     if end <= 14:
-        return residual_sums(list(first.values()), sales, valid, t, start, end, windowed=True)
+        return list(first.values())
     second = {f.origin: f for f in oof if f.first_step > 1}
     if start + 1 >= 15:
-        return residual_sums(list(second.values()), sales, valid, t, start, end, windowed=True)
-    joined = [
+        return list(second.values())
+    return [
         OofForecast(s, max(first[s].cutoff, g.cutoff), 1, g.rows, np.concatenate([first[s].mean, g.mean], axis=1), g.dormant)
         for s, g in second.items()
         if s in first
     ]
-    return residual_sums(joined, sales, valid, t, start, end, windowed=True)

@@ -13,7 +13,7 @@ from dfio.evaluation.ml_report import evaluate, write_figures, write_tables
 from dfio.evaluation.pipeline import run_and_score
 from dfio.simulation.pipeline import run_simulation
 
-MODELS = ["ses", "ma28_dow", "snaive7", "lgbm", "lgbm_noprice"]
+MODELS = ["ses", "ma28_dow", "snaive7", "lgbm", "lgbm_noprice", "lgbm_diag_hurdle"]
 
 
 def promo_panel():
@@ -38,7 +38,7 @@ def result(tmp_path_factory):
     )
     sim = dataclasses.replace(
         load_simulation_config(), output_dir=root / "simulation", first_review=ANCHOR, last_review=ANCHOR + 42, warmup_weeks=2,
-        warmup_sensitivity_weeks=1, n_jobs=1, bootstrap_resamples=30, drivers=("ses", "snaive7", "lgbm", "lgbm_noprice"),
+        warmup_sensitivity_weeks=1, n_jobs=1, bootstrap_resamples=30, drivers=("ses", "snaive7", "lgbm", "lgbm_noprice", "lgbm_diag_hurdle"),
     )  # fmt: skip
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("dfio.forecasting.lgbm.load_lgbm_config", lambda: small_config(root / "cache"))
@@ -67,8 +67,9 @@ def test_criteria_for_candidate_and_ablation(result):
     s = t["criteria_summary"].set_index(["model", "criterion"])
     assert s.loc[("lgbm", "C2a"), "checks"] == 16 and s.loc[("lgbm", "C2b"), "checks"] == 8 and s.loc[("lgbm", "C4"), "checks"] == 15
     assert not s.loc[("lgbm", "C4"), "passed"]  # two origins cannot win seven
-    assert set(t["dormant_calibration"]["model"]) == {"ses", "lgbm", "lgbm_noprice"}
-    assert (t["stability"]["volatility"] >= 0).all() and set(t["stability"]["driver"]) == {"ses", "snaive7", "lgbm", "lgbm_noprice"}
+    assert set(t["dormant_calibration"]["model"]) == {"ses", "lgbm", "lgbm_noprice", "lgbm_diag_hurdle"}
+    assert (t["stability"]["volatility"] >= 0).all() and set(t["stability"]["driver"]) == {"ses", "snaive7", "lgbm", "lgbm_noprice", "lgbm_diag_hurdle"}
+    assert set(t["side_effects"]["model"]) == {"ses", "lgbm", "lgbm_noprice", "lgbm_diag_hurdle"}  # D120, not in the criteria
 
 
 def test_figures(result, tmp_path):

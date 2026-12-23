@@ -57,3 +57,5 @@ frozen:                       # tune-lgbm on Windows, 2026-12-23 (D103, D111, D1
   - 400
   - 300
   item_id: false
+
+dormant_head: base            # base (D102) or hurdle (D117); set once by the D119 selection, before the backtest

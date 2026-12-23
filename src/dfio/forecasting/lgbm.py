@@ -35,6 +35,7 @@ from dfio.features import builder
 from dfio.features.builder import BUCKETS, CATEGORICAL, FEATURES, FeatureSource, Lookahead, Vocabulary, feature_names, training_table
 from dfio.forecasting.base import Forecast, Forecaster, ForecastSpec, FutureCalendar, History
 from dfio.forecasting.heads import WindowDispersionParams, distribution_forecast
+from dfio.forecasting.hurdle import HurdleParams, hurdle_window_quantiles
 from dfio.forecasting.oof import OofForecast, state_dispersions
 
 try:
@@ -221,6 +222,8 @@ class LightGBMForecaster(Forecaster):
         config: LgbmConfig | None = None,
         segment_config: SegmentConfig | None = None,
         frozen: FrozenParams | None = None,
+        dormant_head: str | None = None,  # None = the version selected in configs/lgbm.yaml (D119)
+        hurdle_params: HurdleParams | None = None,
     ):
         self.cfg = config or load_lgbm_config()
         self.seg = segment_config or load_segment_config()
@@ -234,6 +237,10 @@ class LightGBMForecaster(Forecaster):
         self.window_params = (
             window_params if isinstance(window_params, WindowDispersionParams) else WindowDispersionParams.from_dict(window_params)
         )
+        self.dormant_head = dormant_head or self.cfg.dormant_head
+        if self.dormant_head not in ("base", "hurdle"):
+            raise ValueError(f"unknown dormant_head {self.dormant_head!r}")
+        self.hurdle_params = hurdle_params or HurdleParams()
         self.cache = DiskCache(self.cfg.cache_dir)
         self._models: dict[Path, TrainedModel] = {}
 
@@ -326,17 +333,25 @@ class LightGBMForecaster(Forecaster):
             oof.append(OofForecast(s, self.cfg.cutoff(s), BUCKETS[b][0], rows, mean, dormant_at(s, rows)))
         everyone = np.arange(len(history.item_ids))
         mean = np.concatenate([mean_at(t, b, Lookahead.from_future(future, BUCKETS[b][1]), everyone) for b in buckets], axis=1)
+        dormant = dormant_at(t, everyone)
         d, window_d = state_dispersions(
-            oof, history.sales, history.fit_mask, history.cat_ids, dormant_at(t, everyone), t, spec, self.clip, self.window_params
+            oof, history.sales, history.fit_mask, history.cat_ids, dormant, t, spec, self.clip, self.window_params
         )
         self.last_oof = oof  # inspected by tests and the explanation step
-        return distribution_forecast(mean, d, future, spec, "nb1", window_d)
+        fc = distribution_forecast(mean, d, future, spec, "nb1", window_d)
+        if self.dormant_head == "base":
+            return fc
+        window_q = hurdle_window_quantiles(
+            fc.window_q, fc.window_mean, oof, history.sales, history.fit_mask, history.cat_ids, dormant, t, spec, self.hurdle_params
+        )
+        return replace(fc, window_q=window_q)
 
     def with_config(self, **changes) -> LightGBMForecaster:
         """Same forecaster with another ``LgbmConfig`` field (tests)."""
         out = LightGBMForecaster(
             "price_target_rel_now" in self.features, dispersion_clip=self.clip, window_params=self.window_params,
             config=replace(self.cfg, **changes), segment_config=self.seg, frozen=self.frozen,
+            dormant_head=self.dormant_head, hurdle_params=self.hurdle_params,
         )  # fmt: skip
         out.name = self.name
         return out

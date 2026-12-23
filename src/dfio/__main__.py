@@ -56,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument(
                 "--rehearsal", action="store_true", help="run the frozen forecaster at the rehearsal origins instead (D104)"
             )
+            p.add_argument("--select-head", action="store_true", help="repeat the rehearsal with both dormant-item heads and choose one (D119)")
         if name == "backtest":
             p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
             p.add_argument("--sensitivity", action="store_true", help="also run models.sensitivity variants")
@@ -192,7 +193,7 @@ def run_tune_cmd(args: argparse.Namespace) -> int:
     from dfio.forecasting.tune import Tuner, rehearse, write_report
 
     cfg, seg_cfg, bt = load_lgbm_config(args.lgbm_config), load_segment_config(args.segment_config), load_backtest_config()
-    if args.rehearsal and cfg.frozen is None:
+    if (args.rehearsal or args.select_head) and cfg.frozen is None:
         print("tune-lgbm: FAILED - nothing is frozen yet; run without --rehearsal first", file=sys.stderr)
         return 1
     try:
@@ -204,6 +205,19 @@ def run_tune_cmd(args: argparse.Namespace) -> int:
     def log(msg: str) -> None:
         print(msg, flush=True)
 
+    if args.select_head:
+        from dfio.forecasting.select_head import rehearse_heads
+
+        result = rehearse_heads(data, segments, cfg, bt, seg_cfg, log)
+        path = cfg.tuning_report.with_name("phase5_head_selection.json")
+        tables = {**result["calibration"], "classifier": result["classifier"]}
+        write_report({**result, "calibration": {h: t.to_dict("records") for h, t in result["calibration"].items()},
+                      "classifier": result["classifier"].to_dict("records")}, path)  # fmt: skip
+        for name, table in tables.items():
+            print(f"\n{name}:\n{table.round(3).to_string(index=False)}")
+        print(yaml.safe_dump(result["selection"], sort_keys=False))
+        print(f"wrote {path}; set dormant_head: {result['selection']['selected']} in configs/lgbm.yaml")
+        return 0
     if args.rehearsal:
         table, summary = rehearse(data, segments, cfg, bt, seg_cfg, log)
         path = cfg.tuning_report.with_name("phase5_rehearsal.json")
