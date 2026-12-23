@@ -318,3 +318,36 @@ Global LightGBM forecaster next to the baselines (D95–D109). Phase 3 and 4 out
 `data/processed/lgbm_cache/` holds models, out-of-fold means and dormant states under content hashes (D109). It can
 be deleted at any time; the next run rebuilds it. `reports/phase5_tuning.json`, `reports/phase5_rehearsal.json` and
 `reports/phase5_head_selection.json` are the committed records of the parameter search, the first rehearsal and the head selection.
+
+## 8. Phase 6 outputs (`data/processed/phase6/`, not committed)
+
+Cost-based policies (D127–D150). **All costs are hypothetical [H]**, in USD over the KPI window, from `configs/costs.yaml`.
+
+Policy names: `U95` uniform τ = 0.95; `NV` cost-based τ\*; `NV[<scenario>]` τ\* recomputed for one cost scenario; `RSS` (R,s,S) at the
+base K, `RSS[K=…]` at another; `FR98` fill-rate target for lumpy items; `DZ` nothing ordered while dormant; `WO50` / `WO100` lower τ for
+dormant items; `SM` smoothed targets.
+
+### `policy/`, written by `python -m dfio optimize`
+
+| File | Keys | Values |
+|---|---|---|
+| `targets` | `driver`, `policy`, `item_id`, `review` | `target` = S, `reorder` = s (S − 1 for order-up-to policies, −1 = never order), `has_reorder`, `dormant_at_review` |
+| `taus` | `driver`, `policy` | `tau`, `tau_dormant` (0 = not stocked). Lumpy items under `FR98` follow the fill-rate rule instead |
+| `coverage` | `driver`, `sample` (`backtest_origins` / `weekly_reviews`), `window`, `tau`, `slice_dim`, `slice_value` | `n`, `coverage` = P(y ≤ q), `exceedance_ratio` = (1 − coverage) / (1 − τ), `materially_below` (ratio > 2, only for τ ≥ 0.99) |
+| `eoq` | `item_id` | `annual_demand` (forecast), `price`, `eoq_units`, `eoq_days`; reference only |
+| `fill_items` | `item_id` | `fill_rate_target`: weekly class lumpy on data up to the first review |
+| `settings.json` | | costs, policy and schedule used; `simulate` refuses targets written with other settings |
+
+### `simulation/`, written by `python -m dfio simulate --policy-config`
+
+| Table | Keys | Values |
+|---|---|---|
+| `policy_kpis` | `driver`, `policy`, `slice_dim`, `slice_value` | the KPI columns of section 6; the four quantities below; `holding`, `stockout`, `ordering`, `total` at base costs; `write_off_50`, `write_off_100` (not in `total`) |
+| `comparisons` | `kind`, `scenario`, `driver_a`, `policy_a`, `driver_b`, `policy_b`, `write_off_share` | `cost_a`, `cost_b`, `difference` = a − b, `ci_low`, `ci_high` (paired item bootstrap), `relative` |
+| `item_costs` | `driver`, `policy`, `item_id` | units and the four quantities per item |
+| `stability` | `driver`, `policy` | `tau`, `volatility`, `share_position_above_target` |
+| `daily/driver=…_policy=….parquet` | `item_id`, `date` | daily ledger of `U95` and `NV` |
+
+Cost quantities, free of any cost parameter: `on_hand_value_days` (Σ end-of-day stock × price), `lost_value` (Σ lost units × price),
+`order_lines`, `aged_value` (value of units still on hand 91 days after receipt, first in first out, counted once). Slices: `dormant`,
+`dormant_outcome` (`restart` / `no_sale` within 14 days), `fill_rate_group` (`targeted` / `other`), and the Phase 2 segments.

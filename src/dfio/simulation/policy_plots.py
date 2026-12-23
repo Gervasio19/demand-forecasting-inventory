@@ -46,15 +46,16 @@ def plot_service(kpis: pd.DataFrame, primary: str, reference: str) -> Figure:
     for ax, (col, title) in zip(axes[0], [("fill_rate", "pooled fill rate (%)"), ("csl", "cycle service level (%)")]):
         for (d, p), row in k.iterrows():
             ax.scatter(100 * row[col], row["total"] / 1e3, s=36, color="#ec4647" if d == primary else CLASS_COLORS["smooth"], marker="s" if d == primary else "o")
-            if d == reference or p in ("U95", "NV", "RSS", "SM"):
-                ax.annotate(p, (100 * row[col], row["total"] / 1e3), xytext=(5, 4), textcoords="offset points", fontsize=8, color=TEXT)
+            left = p in ("FR98", "WO100")  # neighbours of NV and WO50
+            ax.annotate(p, (100 * row[col], row["total"] / 1e3), xytext=(-6 if left else 6, 3 if p != "WO50" else -8), textcoords="offset points",
+                        ha="right" if left else "left", fontsize=8, color=TEXT)  # fmt: skip
         ax.set_xlabel(title)
         ax.margins(x=0.12)
     axes[0, 0].set_ylabel("total cost, thousand USD [H]")
     for name, color, marker in ((primary, "#ec4647", "s"), (reference, CLASS_COLORS["smooth"], "o")):
         axes[0, 0].scatter([], [], color=color, marker=marker, label=name)
     axes[0, 0].legend(loc="best")
-    fig.suptitle("Service vs cost (lower right is better); FR98, DZ, WO50 and WO100 sit next to NV where unlabelled", fontsize=10, color=TEXT)
+    fig.suptitle("Service vs cost (lower right is better)", fontsize=11, fontweight="bold", color=TEXT)
     return fig
 
 

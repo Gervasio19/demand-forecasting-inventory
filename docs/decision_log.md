@@ -234,3 +234,13 @@ Phase 6, correction found by a unit test — 2026-12-23. Recorded **before any r
 |---|---|---|
 | D145 | **Corrects the formula of D130:** G(y) = Co·E[(y − D₁₄)⁺] + Cu·E[(D₁₄ − y)⁺], not Co·y + Cu·E[(D₁₄ − y)⁺]. The rule (largest y < S with G(y) − G(S) > K, floor 0) and every other setting are unchanged | The first form has its minimum at 1 − Co/Cu = 0.9916 instead of τ\* = Cu / (Cu + Co) = 0.99168, so K = 0 would not reproduce (R,S) as D130 requires. The corrected form charges Co only for units that are really left over and is consistent with D128. The worked example of the design (mean 14, d 2.5, S = 31) moves from s = 19 to 20 at $1 and stays at 27 at $20 |
 
+Phase 6 results — 2026-12-23. Recorded after the only real run; no rule was changed.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D146 | **P1 PASS:** NV costs $72,521 against $79,684 for U95 [H], −$7,163 (CI −8,487 to −5,706), with fill rate 99.57 % against 98.40 %. **P2 FAIL, 5 of 6:** with margin − 50 % NV costs $263 more (CI −428 to +943) | Reported as pre-registered (D135). D136 had named this scenario as the one that could reverse |
+| D147 | **Report-only results.** RSS −$5,358 against NV (CI −5,675 to −5,025), 35 % fewer order lines, fill rate −0.24 pp; the saving is 0 at K = 0 and $11.8k at K = $0.40 (D141). FR98 +$172 and SM +$2,931 against NV, both CIs above 0. NV with the base τ\* is still cheaper than U95 in **4 of 6** misspecified cost scenarios (D142) | The order line, not the critical ratio, separates items; the case for (R,s,S) depends on K |
+| D148 | **Dormant items: stock them, but at a lower target.** DZ is not clearly worse than NV (+$884, CI −18 to +1,972). WO50 is cheaper than NV even without write-off (−$1,428, CI −1,747 to −1,065). With write-off at 50 % / 100 %, NV costs $14.2k / $35.5k more than U95 | Likely because Co assumes that an excess unit shrinks next week's order, and a dormant item places none. Not tested |
+| D149 | **Tail coverage (D139): no `lgbm` cell is materially below τ.** 14d coverage at 0.992 is 99.0 % overall and 98.6–98.7 % on class A, so the policy effectively runs at about 0.990. `ses` is materially below (97.8 % overall, 86–87 % for dormant items) | P1 stands with a slightly lower effective τ |
+| D150 | **No combined policy (RSS + WO50) was run.** It is a hypothesis for a later phase and must be pre-registered there | Combining the winners after seeing them would be selection on the results |
+
