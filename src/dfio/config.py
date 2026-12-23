@@ -346,3 +346,85 @@ def load_simulation_config(path: Path | str | None = None, root: Path | str | No
         bootstrap_seed=int(bs["seed"]),
         bootstrap_confidence=float(bs["confidence"]),
     )
+
+
+DEFAULT_LGBM_CONFIG: Path = REPO_ROOT / "configs" / "lgbm.yaml"
+
+
+@dataclass(frozen=True)
+class FrozenParams:
+    """Hyperparameters selected on the tuning period (D103)."""
+
+    params: dict  # LightGBM parameters
+    rounds: tuple[int, int]  # boosting rounds of bucket 1 and bucket 2
+    item_id: bool  # item_id used as a categorical feature
+
+
+@dataclass(frozen=True)
+class LgbmConfig:
+    """Resolved Phase 5 configuration (D95–D109)."""
+
+    anchor: int
+    step_days: int
+    train_weeks: int
+    train_seed: int
+    pseudo_days: int
+    base_params: dict
+    processes: int
+    cache_dir: Path
+    tuning_folds: tuple[int, ...]
+    screen_folds: tuple[int, ...]
+    n_configs: int
+    n_finalists: int
+    round_grid: tuple[int, ...]
+    tuning_seed: int
+    space: dict
+    tuning_report: Path
+    rehearsal_origins: tuple[int, ...]
+    rehearsal_max_shortfall: float
+    frozen: FrozenParams | None
+
+    def cutoff(self, day: int) -> int:
+        """Latest training cutoff ≤ ``day`` on the grid anchor + k · step (k may be negative)."""
+        if (day - self.anchor) % 7:
+            raise ValueError(f"d_{day} is not on the weekday of the cutoff grid (anchor d_{self.anchor})")
+        return self.anchor + (day - self.anchor) // self.step_days * self.step_days
+
+
+def load_lgbm_config(path: Path | str | None = None, root: Path | str | None = None) -> LgbmConfig:
+    """Load ``configs/lgbm.yaml``; relative paths resolve against ``root`` (default: repo root)."""
+    path = Path(path) if path is not None else DEFAULT_LGBM_CONFIG
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with path.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    tune, reh, frozen = raw["tuning"], raw["rehearsal"], raw.get("frozen")
+    cfg = LgbmConfig(
+        anchor=parse_day(raw["cutoffs"]["anchor"]),
+        step_days=int(raw["cutoffs"]["step_days"]),
+        train_weeks=int(raw["training"]["weeks"]),
+        train_seed=int(raw["training"]["seed"]),
+        pseudo_days=int(raw["residuals"]["pseudo_days"]),
+        base_params=dict(raw["lightgbm"]),
+        processes=int(raw["processes"]),
+        cache_dir=root / raw["cache"]["dir"],
+        tuning_folds=tuple(parse_day(d) for d in tune["folds"]),
+        screen_folds=tuple(parse_day(d) for d in tune["screen_folds"]),
+        n_configs=int(tune["n_configs"]),
+        n_finalists=int(tune["n_finalists"]),
+        round_grid=tuple(int(r) for r in tune["rounds"]),
+        tuning_seed=int(tune["seed"]),
+        space={k: list(v) for k, v in tune["space"].items()},
+        tuning_report=root / tune["report"],
+        rehearsal_origins=tuple(parse_day(d) for d in reh["origins"]),
+        rehearsal_max_shortfall=float(reh["max_shortfall"]),
+        frozen=None
+        if frozen is None
+        else FrozenParams(dict(frozen["params"]), tuple(int(r) for r in frozen["rounds"]), bool(frozen["item_id"])),
+    )
+    if cfg.step_days % 7:
+        raise ValueError("cutoffs must be whole weeks apart")
+    if max(cfg.tuning_folds) + 28 > cfg.anchor or max(cfg.rehearsal_origins) + 28 > cfg.anchor:
+        raise ValueError("tuning folds and rehearsal origins must end on or before the first backtest origin (D103)")
+    if not set(cfg.screen_folds) <= set(cfg.tuning_folds):
+        raise ValueError("screen_folds must be tuning folds")
+    return cfg

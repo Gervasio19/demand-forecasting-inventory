@@ -55,6 +55,9 @@ models:
     tsb: {alpha_b: 0.1, alpha_z: 0.1}
     tsb_poisson: {alpha_b: 0.1, alpha_z: 0.1, head: poisson, window_head: nb1}   # all-Poisson diagnostic
     ets_ana: {fit_days: 728, n_jobs: 8, fit_masks: [base], window_head: nb1}   # D55: base fit mask only
+    # Phase 5 (configs/lgbm.yaml): run with --models; base fit mask only, so absent from scenarios B and C
+    lgbm: {fit_masks: [base]}
+    lgbm_noprice: {model: lgbm, fit_masks: [base], future_price: false}   # ablation (D105)
   comparison:                 # D68: old independence window head, run with --comparison (before/after)
     ses_indep: {model: ses, window_head: nb1}
     ma28_dow_indep: {model: ma28_dow, window_head: nb1}

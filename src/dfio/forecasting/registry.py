@@ -28,6 +28,15 @@ def _ets_class():
     return HoltWintersETS
 
 
+def _lgbm_class():
+    from dfio.forecasting.lgbm import LightGBMForecaster
+
+    return LightGBMForecaster
+
+
+LAZY_CLASSES = {"ets_ana": _ets_class, "lgbm": _lgbm_class}  # imported only when used
+
+
 def model_params(name: str, cfg: BacktestConfig) -> dict:
     """Params of ``name``. A variant (sensitivity / comparison) starts from its base model's params
     (``model: <base>``) and overrides them, so e.g. ``ses_indep`` keeps the SES alpha grid."""
@@ -50,9 +59,9 @@ def model_fit_masks(name: str, cfg: BacktestConfig) -> tuple[str, ...]:
 def build_model(name: str, cfg: BacktestConfig) -> Forecaster:
     params = model_params(name, cfg)
     base = params.get("model", name)
-    cls = _ets_class() if base == "ets_ana" else MODEL_CLASSES.get(base)
+    cls = LAZY_CLASSES[base]() if base in LAZY_CLASSES else MODEL_CLASSES.get(base)
     if cls is None:
-        raise KeyError(f"unknown model {name!r}; known: {sorted(MODEL_CLASSES) + ['ets_ana']}")
+        raise KeyError(f"unknown model {name!r}; known: {sorted(MODEL_CLASSES) + sorted(LAZY_CLASSES)}")
     kwargs = {k: v for k, v in params.items() if k not in HARNESS_KEYS}
     kwargs.setdefault("dispersion_window", cfg.dispersion_window)
     kwargs.setdefault("dispersion_clip", cfg.dispersion_clip)
