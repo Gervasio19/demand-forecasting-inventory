@@ -464,6 +464,7 @@ class PolicyConfig:
 
     policy_dir: Path
     simulation_dir: Path
+    regression_dir: Path
     primary: str
     reference: str
     uniform_tau: float
@@ -507,6 +508,7 @@ def load_policy_config(path: Path | str | None = None, root: Path | str | None =
     return PolicyConfig(
         policy_dir=root / raw["outputs"]["policy_dir"],
         simulation_dir=root / raw["outputs"]["simulation_dir"],
+        regression_dir=root / raw["outputs"]["regression_dir"],
         primary=str(raw["drivers"]["primary"]),
         reference=str(raw["drivers"]["reference"]),
         uniform_tau=float(raw["uniform_tau"]),

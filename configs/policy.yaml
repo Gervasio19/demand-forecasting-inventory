@@ -4,6 +4,7 @@
 outputs:
   policy_dir: data/processed/phase6/policy          # written by `python -m dfio optimize`
   simulation_dir: data/processed/phase6/simulation  # written by `python -m dfio simulate --policy-config`
+  regression_dir: data/processed/phase5/simulation  # the uniform target must reproduce its daily ledger (D138)
 
 drivers:
   primary: lgbm               # hurdle head (D122)

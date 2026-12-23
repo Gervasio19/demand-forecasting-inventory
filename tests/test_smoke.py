@@ -16,9 +16,17 @@ def test_cli_without_command_prints_help(capsys):
     assert "prepare" in capsys.readouterr().out
 
 
-def test_unimplemented_command_fails_loudly():
-    assert "optimize" in COMMANDS
-    assert main(["optimize"]) == 1
+def test_every_command_is_implemented(monkeypatch, capsys):
+    monkeypatch.setitem(COMMANDS, "later", "a command of a later phase")
+    assert main(["later"]) == 1
+    assert "not implemented" in capsys.readouterr().out
+
+
+def test_optimize_without_inputs_fails_loudly(tmp_path, capsys):
+    from helpers import write_config
+
+    assert main(["optimize", "--config", str(write_config(tmp_path, absolute=True))]) == 1
+    assert "optimize: FAILED" in capsys.readouterr().err
 
 
 def test_summaries_can_be_redirected_on_a_cp1252_console(monkeypatch):

@@ -7,7 +7,9 @@ yet exits with a clear message instead of failing silently.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import sys
+from pathlib import Path
 
 COMMANDS = {
     "prepare": "Phase 1 - validate raw M5 files and build the CA_1 long-format Parquet table",
@@ -15,7 +17,7 @@ COMMANDS = {
     "backtest": "Phase 3 - run rolling-origin backtests for forecasting models",
     "tune-lgbm": "Phase 5 - choose LightGBM hyperparameters on data before the first backtest origin, or rehearse",
     "evaluate-ml": "Phase 5 - pre-registered criteria, diagnostics, importance and figures from saved results",
-    "optimize": "Phase 6 - compute inventory policy parameters",
+    "optimize": "Phase 6 - cost-based order-up-to levels, reorder points, tail coverage and EOQ reference",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -28,10 +30,17 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
+        if name == "optimize":
+            p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
+            p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
+            p.add_argument("--policy-config", default=None, help="Phase 6 policies (default: configs/policy.yaml)")
+            p.add_argument("--jobs", type=int, default=None, help="worker processes (default: forecast.n_jobs)")
+        if name in ("optimize", "simulate"):
+            p.add_argument("--cost-config", default=None, help="hypothetical costs (default: configs/costs.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
             p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
@@ -41,6 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
             )
             p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
             p.add_argument("--drivers", default=None, help="comma-separated forecast drivers (default: forecast.drivers)")
+            p.add_argument(
+                "--policy-config", nargs="?", const="", default=None,
+                help="simulate and cost the policies written by `optimize` (default file: configs/policy.yaml)",
+            )  # fmt: skip
             p.add_argument(
                 "--figures-only",
                 action="store_true",
@@ -153,6 +166,8 @@ def run_simulate_cmd(args: argparse.Namespace) -> int:
     from dfio.simulation.engine import SimulationInvariantError
     from dfio.simulation.pipeline import format_simulation_summary, simulate_command
 
+    if args.policy_config is not None:
+        return run_policy_simulation_cmd(args)
     cfg = _with_dir(load_simulation_config(args.simulation_config), args.output_dir)
     if args.figures_only:
         from dfio.simulation.plots import write_figures
@@ -180,6 +195,60 @@ def run_simulate_cmd(args: argparse.Namespace) -> int:
         print(f"simulate: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
         return 1
     print(format_simulation_summary(report, cfg))
+    return 0
+
+
+def run_optimize_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import (
+        load_backtest_config, load_cost_config, load_data_config, load_policy_config, load_segment_config, load_simulation_config,
+    )  # fmt: skip
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.forecasting.base import ForecastContractError, LeakageError
+    from dfio.inventory.optimize import format_optimize_summary, optimize_command
+
+    sim = load_simulation_config(args.simulation_config)
+    if args.jobs:
+        sim = dataclasses.replace(sim, n_jobs=args.jobs)
+    try:
+        report = optimize_command(
+            load_data_config(args.config), load_segment_config(args.segment_config), load_backtest_config(args.backtest_config), sim,
+            load_cost_config(args.cost_config), load_policy_config(args.policy_config),
+        )  # fmt: skip
+    except (MissingInputError, DataContractError, ForecastContractError, LeakageError, ValueError) as err:
+        print(f"optimize: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_optimize_summary(report))
+    return 0
+
+
+def run_policy_simulation_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import (
+        REPO_ROOT, load_backtest_config, load_cost_config, load_data_config, load_policy_config, load_segment_config, load_simulation_config,
+    )  # fmt: skip
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.simulation.costing import CostReconciliationError
+    from dfio.simulation.engine import SimulationInvariantError
+    from dfio.simulation.policy_pipeline import RegressionError, format_policy_summary, simulate_policies_command
+    from dfio.simulation.policy_plots import write_policy_figures
+
+    policy = load_policy_config(args.policy_config or None)
+    if args.output_dir:
+        policy = dataclasses.replace(policy, simulation_dir=Path(args.output_dir))
+    try:
+        if not args.figures_only:
+            report = simulate_policies_command(
+                load_data_config(args.config), load_segment_config(args.segment_config), load_backtest_config(args.backtest_config),
+                load_simulation_config(args.simulation_config), load_cost_config(args.cost_config), policy,
+            )  # fmt: skip
+            print(format_policy_summary(report))
+        elif not (policy.simulation_dir / "comparisons.parquet").is_file():
+            raise MissingInputError(f"no tables in {policy.simulation_dir}; run without --figures-only first")
+        else:
+            for path in write_policy_figures(policy.simulation_dir, REPO_ROOT / "reports" / "figures", policy.primary, policy.reference):
+                print(f"wrote {path}")
+    except (MissingInputError, DataContractError, SimulationInvariantError, CostReconciliationError, RegressionError, ValueError) as err:
+        print(f"simulate: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -295,6 +364,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_backtest_cmd(args)
     if args.command == "simulate":
         return run_simulate_cmd(args)
+    if args.command == "optimize":
+        return run_optimize_cmd(args)
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
     if args.command == "evaluate-ml":
