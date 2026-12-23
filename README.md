@@ -4,9 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 4 done: forecast → policy → simulation runs end to end ([report](reports/phase4_vertical_slice.md)). Next: Phase 5, ML forecasting.
+> **Status:** ✅ Phase 4 closed: forecast → policy → simulation runs end to end ([report](reports/phase4_vertical_slice.md)). Next: Phase 5, ML forecasting.
 >
-> **End-to-end result:** at the same fill rate (97.9 % of units served), weekly ordering driven by the SES forecast holds **13 % less stock** than with a seasonal naive forecast (95 % CI 11–15 %; 17 % less retail value [H]). Measured per item-cycle, the two need about the same number of units. Simulated on observed sales, so service levels are optimistic.
+> **End-to-end result:** at matched pooled fill rate, the SES-driven (R, S) policy needs **12.9 % less inventory** than seasonal naive (95 % CI 11.1–14.8 %, item bootstrap). At matched cycle service level it is roughly a tie (SES needs 4.9 % *more* units at the 95 % target). Simulated on observed (censored) sales, lead time 7 days [H], no costs yet.
 >
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.

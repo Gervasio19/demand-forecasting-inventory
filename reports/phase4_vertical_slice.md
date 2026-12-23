@@ -1,11 +1,14 @@
 # Phase 4 — Vertical slice: forecast → (R, S) policy → simulation (store CA_1)
 
+> **Phase 4 closed 2026-12-23 (D94).** Reviewed and accepted. Phase 5 starts from the open issues at the end.
+
 **Question: does a better forecast give better inventory outcomes, and by how much?**
 
 **Answer: yes on volume, not clearly on item-level service.** To serve the same share of units, the SES
 forecast needs **13 % less stock than the weekly seasonal naive** (95 % CI 11–15 %; 17 % less in retail
-value, CI 15–19 %) and about 60 % less than the naive forecast. If service is measured per
-item-cycle instead, SES and the seasonal naive need about the same number of units.
+value, CI 15–19 %) and about 60 % less than the naive forecast. At equal cycle service level the
+advantage disappears: SES needs **4.9 % more** units at τ = 0.95 (CI 2.3–7.5 %) and is roughly tied over
+the higher targets.
 
 > **Read this first: the service levels are optimistic.** Simulated demand is *observed sales*. On days when
 > the real store was out of stock, true demand was higher than the sales we see (censored demand, D85).
@@ -14,7 +17,7 @@ item-cycle instead, SES and the seasonal naive need about the same number of uni
 
 Scope: 3,049 items, 51 weekly reviews (2015-04-26 … 2016-04-10), simulated days 2015-04-27 …
 2016-04-24. KPIs cover the 44 cycles after an 8-week warm-up (from 2015-06-22). The holdout (d_1914–d_1941)
-is never loaded. Rules D76–D87 were committed before the first real run; results are in D88–D90.
+is never loaded. Rules D76–D87 were committed before the first real run; results and closure are in D88–D94.
 Reproduce: `python -m dfio simulate`, then `python -m dfio simulate --figures-only`.
 
 ## 1. Setup
@@ -89,9 +92,13 @@ The CSL counts every item-cycle equally; the pooled fill rate is dominated by fa
 | **0.95** | **−4.9 % [−7.5, −2.3]** | **−0.4 % [−3.0, 2.2]** |
 | 0.99 | 0.4 % [−2.2, 2.9] | 4.5 % [2.1, 7.0] |
 
-Linear interpolation between few τ points overstates the stock of `ses`. A post-hoc run with 16 τ levels
-gives −0.9 % in units and +3.5 % in value at τ = 0.95 (and 14.4 % / 18.3 % on the fill-rate axis). The
-fair reading is a **tie in units and a small gain in value** on the CSL axis.
+At the headline level `ses` needs **4.9 % more units** than `snaive7` for the same CSL. Over τ ≥ 0.80 the
+difference runs from +4.9 % to −0.4 %: roughly a tie, with no evidence of an advantage in units. (These are the
+τ levels fixed before the run. Section 3a has an exploratory check of the interpolation.)
+
+High-volume items drive the win on the fill rate, which weights units. The CSL weights every item-cycle equally,
+so slow movers dominate it, and there the excess stock of `snaive7` helps. For a store manager, report the fill
+rate together with inventory value.
 
 **Implication.** State the service metric before claiming a benefit. For Phase 6, the choice between a CSL
 and a fill-rate target changes which forecaster looks valuable.
@@ -101,18 +108,59 @@ and a fill-rate target changes which forecaster looks valuable.
 - **Mean model** (`ses_indep` vs `snaive7`, same head): 14.7–18.2 % less stock at equal fill rate and
   5–8 % less at equal CSL, in units. The whole gain comes from the better mean forecast.
 - **Calibrated window head** (`ses` vs `ses_indep`, same mean): it needs **1–6 % more** stock at equal fill
-  rate, and 10–19 % more at equal CSL for τ ≥ 0.90 (8–13 % with the 16-level grid). For example,
+  rate, and 10–19 % more at equal CSL for τ ≥ 0.90. For example,
   `ses_indep` at τ = 0.99 holds 75,713 units with 95.7 % coverage; `ses` at τ = 0.95 holds 77,614 with 94.6 %.
 
 This does not make the calibrated head useless. With it, a 95 % target gives 94.6 % coverage, whereas the
 independence head gives 91.5 % and the "right" inflated τ is only known after simulating. But it spends its
-extra stock less efficiently across items. One possible reason, **not tested here**, is that the per-item
-dispersion d_W reacts to past spikes.
+extra stock less efficiently across items; section 3b records a hypothesis why.
 
 **Implication.** Calibration per item is not the same as an efficient allocation of stock across items.
 Phase 5 must judge models on the trade-off curve as well as on the D66 gate, and Phases 6 and 8 should set
 service levels per item instead of one τ for all. The head is **not** changed on the basis of this result:
 that would be selecting on the backtest.
+
+### 3a. Post-hoc / exploratory: denser τ grid
+
+> **Not pre-registered.** This run was added after the results above had been seen, to size the error of
+> interpolating linearly between few τ points (D83 notes that it overstates the stock of `ses`). It replaces no
+> headline number and does not enter the verdict (D91).
+
+With 16 τ levels instead of 6, at the fill rate or CSL that `snaive7` reaches at τ = 0.95:
+
+| `ses` vs `snaive7` | pre-registered grid (headline) | denser grid (exploratory) |
+|---|---|---|
+| equal CSL, units | **4.9 % more** | 0.9 % more |
+| equal CSL, value [H] | **0.4 % more** | 3.5 % less |
+| equal fill rate, units | **12.9 % less** | 14.4 % less |
+| equal fill rate, value [H] | **16.8 % less** | 18.3 % less |
+
+So part of the CSL gap is probably interpolation error. A finer grid should be fixed in advance in Phase 7.
+
+### 3b. Hypothesis for Phase 6: calibration vs economics (D92)
+
+**Hypothesis.** `nb1_window` widens the intervals most on high-volume items. A stockout there loses only a small
+share of the demand, so one τ for all items over-invests in them when the goal is the pooled fill rate.
+
+Descriptive evidence (post-hoc; items split into five equal groups by units sold in the KPI window):
+
+| Volume group | S, `ses` / `ses_indep`, τ = 0.95 | stock, same ratio | demand lost in a stockout cycle, `ses` | coverage `ses_indep` 0.95 | coverage `ses` 0.95 | coverage `ses_indep` 0.99 | stock, `ses` 0.95 / `ses_indep` 0.99 |
+|---|---|---|---|---|---|---|---|
+| Q1 slowest | 1.13 | 1.23 | 44 % | 93.7 % | 95.1 % | 96.9 % | 0.92 |
+| Q2 | 1.14 | 1.22 | 37 % | 91.8 % | 94.3 % | 95.9 % | 0.92 |
+| Q3 | 1.14 | 1.25 | 33 % | 91.4 % | 94.5 % | 95.7 % | 0.94 |
+| Q4 | 1.15 | 1.28 | 29 % | 90.7 % | 94.6 % | 95.4 % | 0.98 |
+| Q5 fastest | 1.17 | 1.35 | 26 % | 89.8 % | 94.5 % | 94.5 % | 1.10 |
+
+- **Consistent with the hypothesis:** both the widening and the extra stock are largest for the fastest items, where a
+  stockout cycle loses the smallest share of demand. At the same τ, the independence head under-covers most
+  exactly there, so it saves stock for the wrong reason: its quantiles are not what they claim.
+- **Not explained by it:** at (almost) equal pooled fill rate (last two columns) both heads cover the fastest items
+  equally (94.5 %), yet `ses` holds 10 % more stock on them. Moving stock *between* volume groups cannot account
+  for that; something *within* the group must (for example noisy per-item dispersions). Phase 6 should test both.
+
+**Proper fix:** item-level service targets or cost-based levels (Phase 6) and budget allocation (Phase 8), **not** a
+different head. Quantiles stay honest; the allocation changes.
 
 ## 4. Achieved vs target CSL
 
@@ -192,8 +240,8 @@ These are sums over spells, not stock at one moment. Of the $31.2k still on hand
 the 200 spells that were still running when the simulation ended, so its final fate is unknown. The top 10 % of
 spells hold 45 % of the value.
 
-**Caveat.** The data cannot say why an item stopped selling. If it was off the shelf in the real store, serving
-its restart from leftover stock is an artefact of the simulation, and perishable FOODS would have spoiled.
+**Caveat.** The data cannot say why an item stopped selling. If the real store had no stock, serving the restart from
+leftover stock is an artefact of the simulation, so this benefit is likely overstated (limitation 2).
 
 **Implication.** Phase 5 (D74) needs both sides: restart probability to protect restarts, and faster decay for items
 that do not return. Phase 6 should charge holding or write-off cost on dormant stock, and Phase 9 should flag these
@@ -215,19 +263,24 @@ items to the planner.
 
 1. **Censored demand:** service is optimistic (see the top). Forecasters also learn from observed sales, so the
    spiral "stockout → lower sales → lower forecast → smaller order" is absent.
-2. **One year, one store.** The bootstrap resamples items; it does not cover year-to-year variation or shocks
-   common to all items, so the intervals are too narrow as statements about another year.
-3. **Fixed, known lead time**; no order costs, minimum order quantities, pack sizes, shelf capacity or spoilage.
-4. **No monetary costs.** Retail value [H] is a proxy; "less stock" is not yet "less cost".
-5. **One τ for all items**, which is not an optimal allocation of stock.
-6. **Backtest period, not holdout.** `ses` was chosen on overlapping origins in Phase 3, so its advantage may
+2. **Dormant spells may be real stockouts.** The simulated store then holds stock that the real store did not have, and
+   its leftover stock serves restarts that began with a real delivery. The **benefit of stranded stock at restart
+   (85 % of restart demand served) is likely overstated**. Spoilage, obsolescence, delisting and the holding cost of long
+   spells are not modelled either.
+3. **One year, one store.** The bootstrap answers one question: how much the saving depends on which items are in the
+   store, given this year's demand. It does not cover year-to-year variation, the assumptions (L, censoring, costs),
+   the holdout, other stores or monetary value.
+4. **Fixed, known lead time**; no order costs, minimum order quantities, pack sizes or shelf capacity.
+5. **No monetary costs.** Retail value [H] is a proxy; "less stock" is not yet "less cost".
+6. **One τ for all items**, which is not an optimal allocation of stock (section 3b).
+7. **Backtest period, not holdout.** `ses` was chosen on overlapping origins in Phase 3, so its advantage may
    be slightly optimistic.
 
 ## Open issues
 
 1. **Phase 5:** judge new models on the equal-fill trade-off as well as on the D66 gate; report the stability of S.
 2. **Phase 5:** restart probability and faster decay for dormant items (D74), checked on section 6.
-3. **Phase 5/6:** why the calibrated head uses stock less efficiently than the independence head (section 3).
+3. **Phase 6:** test the calibration-vs-economics hypothesis (D92, section 3b), including the part it does not explain.
 4. **Phase 6:** choose the service target (CSL or fill rate, per segment or item) and add costs, including
-   write-off of dormant stock.
-5. **Phase 7:** stochastic lead time (D07), and a censored-demand sensitivity.
+   write-off of dormant stock. **Phase 8:** allocate stock across items under a budget.
+5. **Phase 7:** stochastic lead time (D07), a censored-demand sensitivity, and a finer τ grid fixed in advance.
