@@ -26,7 +26,7 @@ forecast:                     # D78
   drivers: [ses, ses_indep, snaive7, naive]
   reference: ses
   fit_mask: base              # scenario A
-  n_jobs: 4                   # worker processes; results do not depend on it
+  n_jobs: 6                   # worker processes; results do not depend on it
 
 kpis:                         # D80, D81
   warmup_weeks: 8             # per item, from its entry

@@ -14,7 +14,7 @@ COMMANDS = {
     "segment": "Phase 2 - closure days, suspected stockout runs and per-item demand segments",
     "backtest": "Phase 3 - run rolling-origin backtests for forecasting models",
     "optimize": "Phase 6 - compute inventory policy parameters",
-    "simulate": "Phase 7 - simulate and compare inventory policies",
+    "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
 
@@ -26,12 +26,21 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest"):
+        if name in ("prepare", "segment", "backtest", "simulate"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest"):
+        if name in ("segment", "backtest", "simulate"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
-        if name == "backtest":
+        if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
+        if name == "simulate":
+            p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
+            p.add_argument("--drivers", default=None, help="comma-separated forecast drivers (default: forecast.drivers)")
+            p.add_argument(
+                "--figures-only",
+                action="store_true",
+                help="only regenerate reports/figures/phase4_*.png from the saved simulation tables",
+            )
+        if name == "backtest":
             p.add_argument("--models", default=None, help="comma-separated model names (default: models.default)")
             p.add_argument("--sensitivity", action="store_true", help="also run models.sensitivity variants")
             p.add_argument("--optional", action="store_true", help="also run models.optional (ets_ana)")
@@ -112,6 +121,43 @@ def run_backtest_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_simulate_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import REPO_ROOT, load_backtest_config, load_data_config, load_segment_config, load_simulation_config
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.forecasting.base import ForecastContractError, LeakageError
+    from dfio.simulation.engine import SimulationInvariantError
+    from dfio.simulation.pipeline import format_simulation_summary, simulate_command
+
+    cfg = load_simulation_config(args.simulation_config)
+    if args.figures_only:
+        from dfio.simulation.plots import write_figures
+
+        if not (cfg.output_dir / "kpis.parquet").is_file():
+            print(f"simulate: FAILED - no tables in {cfg.output_dir}; run without --figures-only first", file=sys.stderr)
+            return 1
+        for path in write_figures(
+            cfg.output_dir, REPO_ROOT / "reports" / "figures", cfg.headline_level, cfg.levels, cfg.reference
+        ):
+            print(f"wrote {path}")
+        return 0
+    drivers = [d.strip() for d in args.drivers.split(",") if d.strip()] if args.drivers else None
+    try:
+        report = simulate_command(
+            load_data_config(args.config),
+            load_segment_config(args.segment_config),
+            load_backtest_config(args.backtest_config),
+            cfg,
+            drivers,
+        )
+    except (
+        MissingInputError, DataContractError, ForecastContractError, LeakageError, SimulationInvariantError, KeyError, ValueError
+    ) as err:  # fmt: skip
+        print(f"simulate: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_simulation_summary(report, cfg))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -124,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_segment(args.config, args.segment_config)
     if args.command == "backtest":
         return run_backtest_cmd(args)
+    if args.command == "simulate":
+        return run_simulate_cmd(args)
     print(f"'{args.command}' is not implemented yet ({COMMANDS[args.command]}).")
     return 1
 
