@@ -17,11 +17,11 @@ the key, a changed future does not. A cold cache only costs time.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import hashlib
 import json
 import multiprocessing as mp
 import os
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -36,6 +36,12 @@ from dfio.features.builder import BUCKETS, CATEGORICAL, FEATURES, FeatureSource,
 from dfio.forecasting.base import Forecast, Forecaster, ForecastSpec, FutureCalendar, History
 from dfio.forecasting.heads import WindowDispersionParams, distribution_forecast
 from dfio.forecasting.oof import OofForecast, state_dispersions
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 
 _CODE = hashlib.sha256(Path(builder.__file__).read_bytes()).hexdigest()[:16]
 
@@ -139,6 +145,28 @@ def history_digests(history: History, days: list[int]) -> dict[int, bytes]:
     return out
 
 
+def _acquire(fh) -> None:
+    """Exclusive lock on an open file; waits as long as another handle holds it."""
+    if fcntl is not None:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        return
+    while True:  # msvcrt's own blocking mode gives up after 10 seconds
+        try:
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except PermissionError:  # held by another handle
+            time.sleep(0.2)
+
+
+def _release(fh) -> None:
+    if fcntl is not None:
+        fcntl.flock(fh, fcntl.LOCK_UN)
+    else:
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 class DiskCache:
     """Content-addressed files with atomic writes and one lock for expensive work."""
 
@@ -173,11 +201,11 @@ class DiskCache:
     def lock(self):
         self.root.mkdir(parents=True, exist_ok=True)
         with (self.root / "lock").open("w") as fh:
-            fcntl.flock(fh, fcntl.LOCK_EX)
+            _acquire(fh)
             try:
                 yield
             finally:
-                fcntl.flock(fh, fcntl.LOCK_UN)
+                _release(fh)
 
 
 class LightGBMForecaster(Forecaster):

@@ -1,6 +1,7 @@
 """LightGBM forecaster: contract, leakage, out-of-fold residuals, determinism, caching (D95-D109)."""
 
 import dataclasses
+import threading
 
 import numpy as np
 import pytest
@@ -11,7 +12,7 @@ from dfio.evaluation.data import future_at, history_at
 from dfio.evaluation.leakage import perturb_future
 from dfio.forecasting.base import ForecastSpec, LeakageError, validate_forecast
 from dfio.forecasting.heads import WindowDispersionParams
-from dfio.forecasting.lgbm import LightGBMForecaster, TrainSpec, history_digests, truncate
+from dfio.forecasting.lgbm import DiskCache, LightGBMForecaster, TrainSpec, history_digests, truncate
 from dfio.forecasting.oof import OofForecast, residual_sums, state_dispersions
 from dfio.forecasting.registry import build_model, model_fit_masks
 
@@ -134,6 +135,26 @@ def test_warm_cache_equals_cold_cache(warm):
     model, fc, _ = warm
     again, _ = forecast(LightGBMForecaster(config=model.cfg, segment_config=SEG), ANCHOR)
     assert same(fc, again)
+
+
+def test_cache_lock_makes_a_second_holder_wait(tmp_path):
+    """Same guarantee on macOS / Linux (fcntl) and Windows (msvcrt)."""
+    events, held = [], threading.Event()
+
+    def second():
+        held.wait(10)
+        with DiskCache(tmp_path).lock():
+            events.append("second")
+
+    worker = threading.Thread(target=second)
+    worker.start()
+    with DiskCache(tmp_path).lock():
+        held.set()
+        worker.join(0.5)
+        assert worker.is_alive() and events == []
+        events.append("first")
+    worker.join(10)
+    assert events == ["first", "second"]
 
 
 def test_cache_key_covers_threads_params_and_features():
