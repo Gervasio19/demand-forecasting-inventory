@@ -171,11 +171,26 @@ class ForecastSpec:
 
 
 @dataclass(frozen=True)
+class WindowDist:
+    """Parameters behind the window quantiles, all (n, W) float64 (D140).
+
+    ``hurdle`` False: NB1(mean, d). True: 0 with probability ``p_zero``, else NB1(mean, d) truncated
+    at zero, so ``mean`` is the mean *before* truncation.
+    """
+
+    mean: np.ndarray
+    d: np.ndarray
+    p_zero: np.ndarray
+    hurdle: np.ndarray
+
+
+@dataclass(frozen=True)
 class Forecast:
     mean: np.ndarray  # (n, H)
     q: np.ndarray  # (n, H, Q)
     window_mean: np.ndarray  # (n, W)
     window_q: np.ndarray  # (n, W, Q)
+    window_dist: WindowDist | None = None  # parameters of window_q, when the head has them (D140)
 
 
 class Forecaster(ABC):

@@ -27,7 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import stats
 
-from dfio.forecasting.base import Forecast, ForecastSpec, FutureCalendar
+from dfio.forecasting.base import Forecast, ForecastSpec, FutureCalendar, WindowDist
 
 POISSON_EPS = 1e-9
 
@@ -201,5 +201,8 @@ def distribution_forecast(
     window_mean = mean @ spec.block_matrix().T
     wd = d[:, None] if window_d is None else np.asarray(window_d, np.float64)
     window_q = nb1_quantiles(window_mean, wd, spec.levels)
+    dist = WindowDist(
+        window_mean, np.broadcast_to(wd, window_mean.shape).copy(), np.zeros(window_mean.shape), np.zeros(window_mean.shape, bool)
+    )
     f32 = np.float32
-    return Forecast(mean.astype(f32), q.astype(f32), window_mean.astype(f32), window_q.astype(f32))
+    return Forecast(mean.astype(f32), q.astype(f32), window_mean.astype(f32), window_q.astype(f32), dist)

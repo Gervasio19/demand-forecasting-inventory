@@ -13,6 +13,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from dfio.inventory.costs import CostParams
+
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_CONFIG: Path = REPO_ROOT / "configs" / "data.yaml"
 DEFAULT_SEGMENT_CONFIG: Path = REPO_ROOT / "configs" / "segment.yaml"
@@ -432,3 +434,88 @@ def load_lgbm_config(path: Path | str | None = None, root: Path | str | None = N
     if not set(cfg.screen_folds) <= set(cfg.tuning_folds):
         raise ValueError("screen_folds must be tuning folds")
     return cfg
+
+
+DEFAULT_COST_CONFIG: Path = REPO_ROOT / "configs" / "costs.yaml"
+DEFAULT_POLICY_CONFIG: Path = REPO_ROOT / "configs" / "policy.yaml"
+
+
+@dataclass(frozen=True)
+class CostConfig:
+    """Hypothetical costs and their scenarios (D127, D133, D135, D141). All values are [H]."""
+
+    base: CostParams
+    sensitivity: tuple[str, ...]
+    relative_change: float
+    order_lines: tuple[float, ...]
+    write_off_days: int
+    write_off_shares: tuple[float, ...]
+
+    @property
+    def scenarios(self) -> dict[str, CostParams]:
+        """The one-at-a-time scenarios of P2: ``margin-50%`` ... ``goodwill+50%``."""
+        c = self.relative_change
+        return {f"{p}{sign:+.0%}": self.base.scaled(p, 1 + sign) for p in self.sensitivity for sign in (-c, c)}
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    """Phase 6 policies (D128-D139)."""
+
+    policy_dir: Path
+    simulation_dir: Path
+    primary: str
+    reference: str
+    uniform_tau: float
+    tau_clip: tuple[float, float]
+    fill_target: float
+    fill_class: str
+    max_change: float
+    min_units: int
+    coverage_levels: tuple[float, ...]
+    coverage_flagged: tuple[float, ...]
+    max_exceedance_ratio: float
+
+    def __post_init__(self) -> None:
+        if not 0 < self.tau_clip[0] <= self.tau_clip[1] < 1:
+            raise ValueError(f"tau_clip must be increasing and inside (0, 1): {self.tau_clip}")
+        if not 0 < self.fill_target < 1 or not 0 < self.uniform_tau < 1:
+            raise ValueError("fill rate and tau targets must be in (0, 1)")
+        if self.max_change < 0 or self.min_units < 1:
+            raise ValueError("smoothing needs max_change >= 0 and min_units >= 1")
+
+
+def load_cost_config(path: Path | str | None = None) -> CostConfig:
+    with Path(path or DEFAULT_COST_CONFIG).open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    sens, wo = raw["sensitivity"], raw["write_off"]
+    return CostConfig(
+        base=CostParams(**{k: float(v) for k, v in raw["base"].items()}),
+        sensitivity=tuple(sens["parameters"]),
+        relative_change=float(sens["relative_change"]),
+        order_lines=tuple(float(k) for k in sens["order_line"]),
+        write_off_days=int(wo["age_days"]),
+        write_off_shares=tuple(float(w) for w in wo["shares"]),
+    )
+
+
+def load_policy_config(path: Path | str | None = None, root: Path | str | None = None) -> PolicyConfig:
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with Path(path or DEFAULT_POLICY_CONFIG).open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    fill, smooth, tail = raw["fill_rate"], raw["smoothing"], raw["tail_coverage"]
+    return PolicyConfig(
+        policy_dir=root / raw["outputs"]["policy_dir"],
+        simulation_dir=root / raw["outputs"]["simulation_dir"],
+        primary=str(raw["drivers"]["primary"]),
+        reference=str(raw["drivers"]["reference"]),
+        uniform_tau=float(raw["uniform_tau"]),
+        tau_clip=tuple(float(t) for t in raw["tau_clip"]),
+        fill_target=float(fill["target"]),
+        fill_class=str(fill["demand_class"]),
+        max_change=float(smooth["max_change"]),
+        min_units=int(smooth["min_units"]),
+        coverage_levels=tuple(float(t) for t in tail["levels"]),
+        coverage_flagged=tuple(float(t) for t in tail["flagged"]),
+        max_exceedance_ratio=float(tail["max_exceedance_ratio"]),
+    )

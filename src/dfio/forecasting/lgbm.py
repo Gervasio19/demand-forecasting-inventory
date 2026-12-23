@@ -342,7 +342,7 @@ class LightGBMForecaster(Forecaster):
         if self.dormant_head == "base":
             return fc
         window_q = hurdle_window_quantiles(
-            fc.window_q, fc.window_mean, oof, history.sales, history.fit_mask, history.cat_ids, dormant, t, spec, self.hurdle_params
+            fc.window_q, fc.window_mean, oof, history.sales, history.fit_mask, history.cat_ids, dormant, t, spec, self.hurdle_params, fc.window_dist
         )
         return replace(fc, window_q=window_q)
 

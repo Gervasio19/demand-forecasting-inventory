@@ -24,7 +24,7 @@ from scipy.optimize import minimize
 from scipy.special import digamma, expit, gammaln
 from scipy.stats import nbinom
 
-from dfio.forecasting.base import ForecastSpec
+from dfio.forecasting.base import ForecastSpec, WindowDist
 from dfio.forecasting.oof import OofForecast, block_forecasts, check_causal
 
 ETA_BOUND = 20.0  # numerical safety of the log mean; far outside any real window demand
@@ -237,8 +237,12 @@ def hurdle_window_quantiles(
     t: int,
     spec: ForecastSpec,
     params: HurdleParams,
+    dist: WindowDist | None = None,
 ) -> np.ndarray:
-    """``base_q`` (n, W, Q) with the rows of dormant items replaced block by block."""
+    """``base_q`` (n, W, Q) with the rows of dormant items replaced block by block.
+
+    ``dist``, if given, is updated in place with the parameters of the replaced rows.
+    """
     out = np.array(base_q, copy=True)
     rows = np.flatnonzero(dormant)
     if not len(rows):
@@ -251,4 +255,7 @@ def hurdle_window_quantiles(
             continue
         known, p, mean, d = fit.predict(cats[rows], inputs.at(t, rows, window_mean[rows, i].astype(np.float64)))
         out[rows[known], i] = mixture_quantiles(1.0 - p[known], mean[known], d[known], spec.levels)
+        if dist is not None:
+            for name, value in (("p_zero", 1.0 - p), ("mean", mean), ("d", d), ("hurdle", known)):
+                getattr(dist, name)[rows[known], i] = value[known]
     return out
