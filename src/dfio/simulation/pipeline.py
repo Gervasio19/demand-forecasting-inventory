@@ -27,7 +27,7 @@ from dfio.simulation.targets import SimulationInputs, build_inputs, crosscheck_p
 from dfio.simulation.tradeoff import item_totals, tradeoff_table, verdict
 
 TABLES = ("kpis", "kpis_sensitivity", "item_kpis", "dormant", "csl_bridge", "spells", "spell_summary",
-          "tradeoff", "tradeoff_sensitivity")  # fmt: skip
+          "tradeoff", "tradeoff_sensitivity", "tradeoff_secondary")  # fmt: skip
 
 
 @dataclass
@@ -62,7 +62,7 @@ def daily_frame(led: Ledger, inputs: SimulationInputs, k: int) -> pd.DataFrame:
 
 
 def _write(df: pd.DataFrame, path: Path) -> None:
-    for col in ("driver", "item_id", "group", "slice_dim", "slice_value", "comparator", "basis", "spells"):
+    for col in ("driver", "item_id", "group", "slice_dim", "slice_value", "reference", "comparator", "service", "basis", "spells"):
         if col in df and df[col].dtype == object:
             df[col] = df[col].astype(str)
     write_parquet(df, path)
@@ -114,6 +114,16 @@ def run_simulation(
     bs = (cfg.bootstrap_resamples, cfg.bootstrap_seed, cfg.bootstrap_confidence)
     result["tradeoff"] = tradeoff_table(totals, inputs.levels, cfg.reference, days, *bs)
     result["tradeoff_sensitivity"] = tradeoff_table(totals_sens, inputs.levels, cfg.reference, days_sens, *bs)
+    # secondary: CSL axis, and every other driver as reference (separates mean-model from head effects)
+    result["tradeoff_secondary"] = pd.concat(
+        [
+            tradeoff_table(totals, inputs.levels, ref, days, *bs, service=service)
+            for ref in cfg.drivers
+            for service in ("fill_rate", "csl")
+            if (ref, service) != (cfg.reference, "fill_rate")
+        ],
+        ignore_index=True,
+    )
     for table in TABLES:
         _write(result[table], tmp / f"{table}.parquet")
     if out.exists():
@@ -179,7 +189,7 @@ def format_simulation_summary(r: SimulationReport, cfg: SimulationConfig) -> str
         t = r.tables["tradeoff"]
         if len(t):
             lines.append(f"\nStock saved by {cfg.reference} at equal pooled fill rate:")
-            lines.append(t.drop(columns=["stock_comparator", "stock_reference"]).to_string(index=False))
+            lines.append(t.drop(columns=["reference", "service", "stock_comparator", "stock_reference"]).to_string(index=False))
     for d, v in r.verdicts.items():
         lines.append(f"  rule (D83) {cfg.reference} vs {d}: {v} (4-week warm-up: {r.verdicts_sensitivity[d]})")
     return "\n".join(lines)
