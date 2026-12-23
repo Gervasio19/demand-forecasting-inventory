@@ -39,10 +39,12 @@ def check_no_future_dependence(
     seed: int = 0,
 ) -> None:
     """Raise ``LeakageError`` if the forecast at ``origin`` depends on data after it."""
-    future = future_at(data, origin, spec.horizon)
     outputs = []
     for d in (data, perturb_future(data, origin, seed)):
         sl = history_at(d, origin, fit_mask, seg_cfg)
+        if len(sl.rows) == 0:
+            raise ValueError("no eligible item at this origin")
+        future = future_at(d, origin, spec.horizon, sl.rows)
         outputs.append(factory(d).fit_predict(sl.history, future, spec))
     for attr in ("mean", "q", "window_mean", "window_q"):
         if not np.array_equal(getattr(outputs[0], attr), getattr(outputs[1], attr)):

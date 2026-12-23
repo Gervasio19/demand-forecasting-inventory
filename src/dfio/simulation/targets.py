@@ -65,7 +65,7 @@ def _fit_reviews(
     out = []
     for origin in reviews:
         sl = history_at(data, origin, cfg.fit_mask, seg_cfg)
-        future = future_at(data, origin, spec.horizon)
+        future = future_at(data, origin, spec.horizon, sl.rows)
         s = {}
         for name, model in models.items():
             fc = model.fit_predict(sl.history, future, spec)
@@ -86,8 +86,7 @@ def build_inputs(
             raise ValueError(f"driver {name!r} does not support the {cfg.fit_mask!r} fit mask")
     t0 = time.perf_counter()
     reviews = list(cfg.reviews)
-    # forecasters never receive prices or retrospective flags; dropping them keeps the workers small
-    lean = dataclasses.replace(data, price=np.empty((0, 0), np.float32), retro={})
+    lean = dataclasses.replace(data, retro={})  # forecasters never receive retrospective flags
     jobs = max(1, min(cfg.n_jobs, len(reviews)))
     if jobs == 1:
         fitted = _fit_reviews(lean, reviews, cfg, bt_cfg, seg_cfg)

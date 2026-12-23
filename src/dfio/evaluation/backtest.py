@@ -146,8 +146,8 @@ def run_backtest(
     item_origin = []
     for origin in schedule.origins:
         tag = data.dates[origin - 1].strftime("%Y-%m-%d")
-        future = future_at(data, origin, spec.horizon)
         slices = {fm: history_at(data, origin, fm, seg_cfg) for fm in needed}
+        future = future_at(data, origin, spec.horizon, slices["base"].rows)  # rows do not depend on the mask
         run.n_not_launched[tag] = slices["base"].n_not_launched
         item_origin.append(item_origin_frame(data, origin, slices["base"]))
         for name, model in models.items():

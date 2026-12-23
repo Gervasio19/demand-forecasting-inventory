@@ -32,7 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
+            p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
         if name == "simulate":
+            p.add_argument(
+                "--backtest-dir", default=None, help="saved backtest to cross-check S against (default: the Phase 3 output)"
+            )
             p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
             p.add_argument("--drivers", default=None, help="comma-separated forecast drivers (default: forecast.drivers)")
             p.add_argument(
@@ -53,6 +57,14 @@ def build_parser() -> argparse.ArgumentParser:
                 help="only regenerate reports/figures/phase3_*.png from the saved backtest tables",
             )
     return parser
+
+
+def _with_dir(cfg, path: str | None):
+    """Config with another output directory (keeps earlier phases' outputs intact)."""
+    import dataclasses
+    from pathlib import Path
+
+    return cfg if path is None else dataclasses.replace(cfg, output_dir=Path(path).resolve())
 
 
 def run_prepare(config: str | None) -> int:
@@ -90,7 +102,7 @@ def run_backtest_cmd(args: argparse.Namespace) -> int:
     from dfio.evaluation.pipeline import backtest, format_backtest_summary
     from dfio.forecasting.base import ForecastContractError, LeakageError
 
-    cfg = load_backtest_config(args.backtest_config)
+    cfg = _with_dir(load_backtest_config(args.backtest_config), args.output_dir)
     if args.figures_only:
         from dfio.config import REPO_ROOT
         from dfio.evaluation.plots import write_figures
@@ -128,7 +140,7 @@ def run_simulate_cmd(args: argparse.Namespace) -> int:
     from dfio.simulation.engine import SimulationInvariantError
     from dfio.simulation.pipeline import format_simulation_summary, simulate_command
 
-    cfg = load_simulation_config(args.simulation_config)
+    cfg = _with_dir(load_simulation_config(args.simulation_config), args.output_dir)
     if args.figures_only:
         from dfio.simulation.plots import write_figures
 
@@ -145,7 +157,7 @@ def run_simulate_cmd(args: argparse.Namespace) -> int:
         report = simulate_command(
             load_data_config(args.config),
             load_segment_config(args.segment_config),
-            load_backtest_config(args.backtest_config),
+            _with_dir(load_backtest_config(args.backtest_config), args.backtest_dir),
             cfg,
             drivers,
         )

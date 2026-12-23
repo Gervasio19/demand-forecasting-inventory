@@ -189,10 +189,12 @@ def make_backtest_data(
     launch_day: dict[int, int] | None = None,
     runs: pd.DataFrame | None = None,
     holdout_start: int | None = None,
+    price=None,
 ):
     """``BacktestData`` from an (n_items, n_days) sales matrix (rows named by ``synth_item_ids``).
 
     ``closed_days`` are 0-based column indices; ``launch_day`` maps row -> first active column.
+    ``price`` is an optional (n_items, n_days) price matrix (default 2.0 everywhere).
     """
     import numpy as np
 
@@ -203,6 +205,13 @@ def make_backtest_data(
     launch = {ids[r]: c for r, c in (launch_day or {}).items()}
     long = make_long({i: list(map(int, row)) for i, row in zip(ids, sales)}, launch_day=launch)
     dates = pd.date_range("2011-01-29", periods=sales.shape[1], freq="D")
+    # calendar columns: SNAP on the first ten days of a month, a "Fest" on every 15th, "Match" on every 28th
+    dom = long["date"].dt.day
+    long["snap"] = dom <= 10
+    long["event_name_1"] = dom.map({15: "Fest", 28: "Match"})
+    long["event_type_1"] = dom.map({15: "Cultural", 28: "Sporting"})
+    if price is not None:
+        long["sell_price"] = np.where(long["is_active"], np.asarray(price, np.float32)[[ids.index(i) for i in sorted(ids)]].ravel(), np.nan).astype("float32")
     closures = pd.DataFrame({"date": dates[list(closed_days)]})
     if runs is None:
         runs = pd.DataFrame(

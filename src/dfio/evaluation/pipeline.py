@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dfio.analysis.pipeline import load_sales_long
+from dfio.analysis.pipeline import LONG_COLUMNS, load_sales_long
 from dfio.config import BacktestConfig, DataConfig, SegmentConfig
 from dfio.data.errors import MissingInputError
 from dfio.data.prepare import peak_memory_mb, write_parquet
@@ -82,7 +82,7 @@ def load_inputs(data_cfg: DataConfig, seg_cfg: SegmentConfig, cfg: BacktestConfi
     for p in (seg_cfg.closure_days_path, seg_cfg.stockout_runs_path, seg_cfg.item_segments_path):
         if not p.is_file():
             raise MissingInputError(f"{p} not found. Run `python -m dfio segment` first (Phase 2).")
-    long = load_sales_long(data_cfg)
+    long = load_sales_long(data_cfg, [*LONG_COLUMNS, "snap", "event_name_1", "event_type_1"])
     data = build_backtest_data(
         long,
         pd.read_parquet(seg_cfg.closure_days_path),

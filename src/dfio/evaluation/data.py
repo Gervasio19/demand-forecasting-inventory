@@ -7,7 +7,7 @@ ways the backtester hands data to a forecaster.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -15,7 +15,7 @@ import pandas as pd
 from dfio.analysis.panel import to_panel
 from dfio.config import SegmentConfig
 from dfio.evaluation.masks import base_fit_mask, causal_dormant, retro_day_flags
-from dfio.forecasting.base import FutureCalendar, History
+from dfio.forecasting.base import DayInfo, FutureCalendar, History
 
 
 @dataclass(frozen=True)
@@ -28,13 +28,37 @@ class BacktestData:
     price: np.ndarray  # (n, T) float32, NaN when unpriced
     closed: np.ndarray  # (T,) bool
     retro: dict  # name -> (n, T) bool, evaluation-only flags
+    dept_ids: np.ndarray | None = None  # (n,) str
+    days: DayInfo | None = None  # (T,) SNAP and events, None if the table does not carry them
 
     @property
     def n_days(self) -> int:
         return len(self.dates)
 
     def replace_sales(self, sales: np.ndarray) -> BacktestData:
-        return BacktestData(self.items, self.cat_ids, self.dates, sales, self.active, self.price, self.closed, self.retro)
+        return replace(self, sales=sales)
+
+
+def _codes(values: pd.Series, dtype) -> np.ndarray:
+    """1-based codes in sorted label order; 0 = missing."""
+    return (pd.Categorical(values.astype(object), categories=sorted(values.dropna().astype(str).unique())).codes + 1).astype(dtype)
+
+
+def day_info(long: pd.DataFrame, closed: np.ndarray, keep: int) -> DayInfo | None:
+    """Calendar facts of the first ``keep`` days (None without the SNAP / event columns).
+
+    Only the first event of a day is used (4 days have a second one). Codes come from the calendar,
+    which is known in advance, so they may be built from the whole table.
+    """
+    if not {"snap", "event_name_1", "event_type_1"} <= set(long.columns):
+        return None
+    cal = long.drop_duplicates("date").sort_values("date")
+    return DayInfo(
+        is_closed=np.asarray(closed, bool),
+        snap=cal["snap"].to_numpy(bool)[:keep],
+        event_name=_codes(cal["event_name_1"], np.int16)[:keep],
+        event_type=_codes(cal["event_type_1"], np.int8)[:keep],
+    )
 
 
 def build_backtest_data(
@@ -47,16 +71,19 @@ def build_backtest_data(
         raise ValueError(f"holdout starts at d_{holdout_start} but the table has {panel.shape[1]} days")
     dates = panel.dates[:keep]
     closed = dates.isin(pd.DatetimeIndex(closures["date"]))
-    cats = long.drop_duplicates("item_id").set_index("item_id")["cat_id"].astype(str)
+    static = long.drop_duplicates("item_id").set_index("item_id")
+    static.index = static.index.astype(str)
     return BacktestData(
         items=panel.items,
-        cat_ids=cats.reindex(panel.items).to_numpy(),
+        cat_ids=static["cat_id"].astype(str).reindex(panel.items).to_numpy(),
         dates=dates,
         sales=np.ascontiguousarray(panel.sales[:, :keep]),
         active=np.ascontiguousarray(panel.active[:, :keep]),
         price=np.ascontiguousarray(panel.price[:, :keep]),
         closed=np.asarray(closed),
         retro=retro_day_flags(panel.items, dates, np.asarray(closed), runs),
+        dept_ids=static["dept_id"].astype(str).reindex(panel.items).to_numpy() if "dept_id" in static else None,
+        days=day_info(long, closed, keep),
     )
 
 
@@ -90,13 +117,24 @@ def history_at(data: BacktestData, origin: int, fit_mask: str, seg_cfg: SegmentC
         dates=data.dates[:k],
         sales=sales[rows],
         fit_mask=mask[rows],
+        dept_ids=None if data.dept_ids is None else data.dept_ids[rows],
+        price=data.price[rows, :k] if data.price.size else None,
+        days=None if data.days is None else data.days[:k],
     )
     return OriginSlice(rows, history, at_origin[rows], len(data.items) - len(rows))
 
 
-def future_at(data: BacktestData, origin: int, horizon: int) -> FutureCalendar:
-    """Known-in-advance calendar for days ``origin + 1 .. origin + horizon``."""
+def future_at(data: BacktestData, origin: int, horizon: int, rows: np.ndarray | None = None) -> FutureCalendar:
+    """Known-in-advance calendar for days ``origin + 1 .. origin + horizon``.
+
+    With ``rows`` (the item rows of the ``OriginSlice``) it also carries the planned prices [H].
+    """
     lo, hi = origin, origin + horizon
     if hi > data.n_days:
         raise ValueError(f"horizon of origin d_{origin} goes beyond the backtest data")
-    return FutureCalendar(dates=data.dates[lo:hi], is_closed=data.closed[lo:hi].copy())
+    return FutureCalendar(
+        dates=data.dates[lo:hi],
+        is_closed=data.closed[lo:hi].copy(),
+        days=None if data.days is None else data.days[lo:hi],
+        price=data.price[rows, lo:hi] if rows is not None and data.price.size else None,
+    )
