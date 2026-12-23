@@ -302,7 +302,7 @@ Global LightGBM forecaster next to the baselines (D95–D109). Phase 3 and 4 out
 
 | Directory | Written by | Content |
 |---|---|---|
-| `phase5/backtest/` | `python -m dfio backtest --models … --output-dir data/processed/phase5/backtest` | same tables as section 5, with models `lgbm` (primary candidate) and `lgbm_noprice` (ablation without target-day prices). Both run with the `base` fit mask only, so they are absent from scenarios B and C |
+| `phase5/backtest/` | `python -m dfio backtest --models … --output-dir data/processed/phase5/backtest` | same tables as section 5, with models `lgbm` (primary candidate) and `lgbm_noprice` (ablation without target-day prices); `lgbm_diag_base` is the dormant-item head that D119 did not select, a diagnostic that never enters the criteria. All run with the `base` fit mask only, so they are absent from scenarios B and C |
 | `phase5/simulation/` | `python -m dfio simulate --drivers … --output-dir … --backtest-dir …` | same tables as section 6, with drivers `lgbm` and `lgbm_noprice` |
 | `phase5/evaluation/` | `python -m dfio evaluate-ml` | the tables below |
 
@@ -312,8 +312,9 @@ Global LightGBM forecaster next to the baselines (D95–D109). Phase 3 and 4 out
 | `criteria_summary` | `model`, `criterion` | `checks`, `passed_checks`, `passed` (all checks pass) |
 | `dormant_calibration` | `model`, `resolution`, `level`, `state` (`dormant` / `not_dormant` at the origin), `abc_class` (`all`, A, B, C) | `n_obs`, `cov_lower` = P(y < q), `cov_upper` = P(y ≤ q), `under` / `over` (2 pp thresholds of D66) |
 | `stability` | `driver`, `tau` | `volatility` = Σ abs(S_t − S_{t−1}) / ΣS over the KPI reviews, `share_position_above_target` = share of KPI reviews with inventory position > S |
+| `side_effects` | `model`, `source` (`backtest` / `simulation`), `measure` | `value`: effects of the head on dormant items at τ = 0.95 (D120) |
 | `importance` | `bucket` (`1-14`, `15-28`), `feature` | `group`, `gain_share` (mean over the 13 origins' models), `mean_abs_shap` (log scale, about 20,000 forecast rows), `shap_share`, `direction` (Spearman correlation of value and SHAP; empty for categoricals), `dormant_shap`, `n_rows`, `n_dormant_rows` |
 
 `data/processed/lgbm_cache/` holds models, out-of-fold means and dormant states under content hashes (D109). It can
-be deleted at any time; the next run rebuilds it. `reports/phase5_tuning.json` and `reports/phase5_rehearsal.json` are
-the committed records of the parameter search and of the rehearsal.
+be deleted at any time; the next run rebuilds it. `reports/phase5_tuning.json`, `reports/phase5_rehearsal.json` and
+`reports/phase5_head_selection.json` are the committed records of the parameter search, the first rehearsal and the head selection.

@@ -4,9 +4,11 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 4 closed: forecast → policy → simulation runs end to end ([report](reports/phase4_vertical_slice.md)). Next: Phase 5, ML forecasting.
+> **Status:** Phase 5 results are in and awaiting review ([report](reports/phase5_ml_forecasting.md)): the global LightGBM passes C1–C3 and fails C4 in one of 15 checks.
 >
-> **End-to-end result:** at matched pooled fill rate, the SES-driven (R, S) policy needs **12.9 % less inventory** than seasonal naive (95 % CI 11.1–14.8 %, item bootstrap). At matched cycle service level it is roughly a tie (SES needs 4.9 % *more* units at the 95 % target). Simulated on observed (censored) sales, lead time 7 days [H], no costs yet.
+> **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.2 %), without needing future prices.
+>
+> **Baseline result (Phase 4):** at matched pooled fill rate, the SES-driven (R, S) policy needs **12.9 % less inventory** than seasonal naive (95 % CI 11.1–14.8 %, item bootstrap). At matched cycle service level it is roughly a tie (SES needs 4.9 % *more* units at the 95 % target). Simulated on observed (censored) sales, lead time 7 days [H], no costs yet.
 >
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
@@ -55,6 +57,14 @@ level at the lowest total inventory cost — and how much does a better forecast
   needs 1–6 % more stock than the simpler head at equal fill rate.
 - **Items that stop selling strand stock instead of triggering orders:** dormant items hold 11 % of stock value and
   generate 1.4 % of demand; their restarts cause 15 % of all lost units.
+
+## Key findings, Phase 5 ([details](reports/phase5_ml_forecasting.md))
+
+- **LightGBM beats both baselines where orders are decided:** 14-day wQL 0.159 vs 0.184 for SES, better at 13 of 13 origins.
+- **One pre-registered check failed:** daily RMSSE on the slowest items (class C) is worse than a 28-day moving average (0.603 vs 0.596).
+- **Known future prices add almost nothing:** the variant without them saves the same stock.
+- **Dormant items needed their own model:** a hurdle head (restart probability × size) fixes their calibration and serves 96.5 % of
+  restart demand (SES: 85.3 %), but the policy now also orders some stock for items that stay off the shelf.
 
 ## Project structure
 
@@ -111,6 +121,7 @@ python -m dfio backtest --optional --comparison --sensitivity  # ... plus ETS, o
 python -m dfio backtest --figures-only  # regenerate reports/figures/phase3_*.png from the saved tables
 python -m dfio simulate            # Phase 4: weekly re-fit, (R, S) policy, daily simulation -> data/processed/simulation/ (~1 min)
 python -m dfio simulate --figures-only  # regenerate reports/figures/phase4_*.png from the saved tables
+# Phase 5 (LightGBM, about 1 h on 4 cores): commands at the end of reports/phase5_ml_forecasting.md
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
