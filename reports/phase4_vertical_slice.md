@@ -189,7 +189,7 @@ coverage next to CSL.
 
 | | `ses` fill | `ses` CSL | `ses` avg units | `snaive7` fill | `snaive7` CSL | `snaive7` avg units |
 |---|---|---|---|---|---|---|
-| FOODS | 98.7 % | 97.6 % | 53,791 | 97.5 % | 97.2 % | 49,101 |
+| FOODS | 98.6 % | 97.6 % | 53,791 | 97.5 % | 97.2 % | 49,101 |
 | HOBBIES | 98.2 % | 96.9 % | 8,465 | 99.2 % | 98.9 % | 12,774 |
 | HOUSEHOLD | 98.7 % | 97.6 % | 15,358 | 98.5 % | 98.4 % | 18,650 |
 | ABC A | 98.7 % | 97.1 % | 50,455 | 97.7 % | 96.5 % | 46,036 |
@@ -199,6 +199,8 @@ coverage next to CSL.
 | weekly erratic | 98.0 % | 97.5 % | 4,331 | 97.7 % | 97.8 % | 4,261 |
 | weekly intermittent | 97.8 % | 97.9 % | 15,775 | 97.2 % | 98.6 % | 16,469 |
 | weekly lumpy | 97.3 % | 97.4 % | 3,734 | 97.1 % | 98.5 % | 4,292 |
+
+> **Correction (2026-12-23, D110):** the `ses` fill rate for FOODS was printed as 98.7 % (rounding slip); the value is 98.647 %, i.e. 98.6 %.
 
 `ses` puts more stock on fast movers (A, FOODS), where `snaive7` loses the most units, and less on slow movers
 (B, C, HOBBIES), where `snaive7` buys extra cycle service with the ratchet stock of section 4. That is why the two
