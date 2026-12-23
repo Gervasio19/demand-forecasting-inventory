@@ -1,0 +1,26 @@
+# Inventory policies compared in Phase 6 (D127–D144). Costs are in configs/costs.yaml; the schedule,
+# R, L, warm-up and bootstrap come from configs/simulation.yaml. Fixed before the first real run.
+
+outputs:
+  policy_dir: data/processed/phase6/policy          # written by `python -m dfio optimize`
+  simulation_dir: data/processed/phase6/simulation  # written by `python -m dfio simulate --policy-config`
+
+drivers:
+  primary: lgbm               # hurdle head (D122)
+  reference: ses              # uniform and cost-based targets only
+
+uniform_tau: 0.95             # benchmark of P1
+tau_clip: [0.50, 0.995]       # D128
+
+fill_rate:                    # D131
+  target: 0.98                # [H]
+  demand_class: lumpy         # weekly SBC class from data up to the first review only
+
+smoothing:                    # D134
+  max_change: 0.20            # of last week's smoothed target, both directions
+  min_units: 1
+
+tail_coverage:                # D139
+  levels: [0.95, 0.99, 0.992]
+  flagged: [0.99, 0.992]
+  max_exceedance_ratio: 2.0   # "materially below" = more than twice the nominal exceedance

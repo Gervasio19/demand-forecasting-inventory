@@ -1,0 +1,17 @@
+# Hypothetical cost parameters — Phase 6. EVERY value here is [H]: an assumption, not Walmart data.
+# Decisions D127–D144 (docs/decision_log.md). Fixed before the first real run; not tuned on the results.
+
+base:
+  margin: 0.30                # [H] unit cost = sell_price x (1 - margin)
+  holding_rate: 0.25          # [H] per year of unit cost, charged daily on end-of-day on hand (365 days)
+  goodwill: 0.10              # [H] share of sell_price per lost unit, on top of the lost margin
+  order_line: 0.20            # [H] USD per order line: about 40 s of handling at 18 USD per hour
+
+sensitivity:                  # P2 (D135): one parameter at a time
+  parameters: [margin, holding_rate, goodwill]
+  relative_change: 0.5
+  order_line: [0.0, 0.40]     # report-only (D141)
+
+write_off:                    # scenario only (D133)
+  age_days: 91                # [H] a unit is written off once, when it has been on hand this long (FIFO)
+  shares: [0.5, 1.0]          # [H] share of the unit cost that is lost
