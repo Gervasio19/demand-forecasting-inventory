@@ -1,0 +1,39 @@
+# Simulation configuration — Phase 4 (forecast -> (R, S) policy -> daily lost-sales simulation)
+# [H] = hypothetical assumption, not real business data. Decisions D76–D87 (docs/decision_log.md).
+# Fixed before the first real run; not tuned on the results.
+# Forecaster parameters come from configs/backtest.yaml and are not repeated here.
+
+outputs:
+  dir: data/processed/simulation
+
+schedule:                     # D77
+  first_review: d_1549        # Sunday 2015-04-26: last day the forecaster sees; the order is placed next morning
+  last_review: d_1899         # Sunday 2016-04-10: its 14-day window ends on d_1913, the day before the holdout
+
+policy:                       # D76
+  review_period: 7            # R (D04)
+  lead_time: 7                # L, fixed and known [H]
+  headline_level: 0.95        # tau: target cycle service level [H]
+  levels: [0.8, 0.9, 0.95, 0.99]
+  curve_only_levels: [0.5, 0.7]   # auxiliary: extend the trade-off curves, never in the headline table
+
+# D77 event order (fixed in the simulator): receipts -> review/order -> demand            [H]
+# D05 unmet demand is lost, never backordered                                             [H]
+# D79 initial state: on hand = first S, empty pipeline; receipts are booked on closed days [H]
+# D85 demand = observed (censored) sales; stock valued at retail price                    [H]
+
+forecast:                     # D78
+  drivers: [ses, ses_indep, snaive7, naive]
+  reference: ses
+  fit_mask: base              # scenario A
+  n_jobs: 4                   # worker processes; results do not depend on it
+
+kpis:                         # D80, D81
+  warmup_weeks: 8             # per item, from its entry
+  warmup_sensitivity_weeks: 4
+  slices: [cat_id, abc_class, demand_class_weekly]
+
+bootstrap:                    # D86
+  resamples: 1000
+  seed: 20261223
+  confidence: 0.95

@@ -350,9 +350,14 @@ origin (14-day block 1, all ABC classes):
 | no sale in the next 14 days | 2,549 (81 %) | mean 0.33 units / 14 days; q0.95 > 0 for **32 %** (Σ q0.95 = 3,013 units) |
 | sell again (restart) | 595 (19 %) | sold 9,085 units against a forecast of 267; q0.95 covers only **16 %** |
 
-A policy driven by `ses` will therefore **keep ordering for items that are off the shelf** (phantom
-stock, holding and waste cost). It will also **stock out when a dormant item restarts**, because its quantile
-is far below the restart volume.
+A policy driven by `ses` will therefore **leave stock stranded on items that are off the shelf**
+(holding and waste cost). It will also tend to **stock out when a dormant item restarts**, because its
+quantile is far below the restart volume.
+
+> **Correction (2026-12-23, D84).** This section first said that the policy would "keep ordering" for
+> off-shelf items. An (R, S) policy does not: without sales the inventory position does not fall, so
+> orders stop once it reaches S. The expected damage is stranded stock, not repeated orders. The
+> forecast numbers above are unchanged; Phase 4 tests the claim by simulation.
 
 Neither effect is visible in the pooled service level, because dormant items are 8 % of item-origins
 and carry little volume. The Phase 4 simulation must therefore **report the dormant-at-origin group

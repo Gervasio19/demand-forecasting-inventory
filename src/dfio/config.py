@@ -260,3 +260,89 @@ def load_backtest_config(path: Path | str | None = None, root: Path | str | None
         slices=tuple(raw["slices"]),
         headline_levels=tuple(float(q) for q in raw["headline_levels"]),
     )
+
+
+DEFAULT_SIMULATION_CONFIG: Path = REPO_ROOT / "configs" / "simulation.yaml"
+
+
+@dataclass(frozen=True)
+class SimulationConfig:
+    """Resolved Phase 4 configuration (policy, simulation and KPI settings, D76–D87)."""
+
+    output_dir: Path
+    first_review: int  # 1-based M5 day numbers; the order is placed on the next morning
+    last_review: int
+    review_period: int
+    lead_time: int
+    headline_level: float
+    levels: tuple[float, ...]
+    curve_only_levels: tuple[float, ...]
+    drivers: tuple[str, ...]
+    reference: str
+    fit_mask: str
+    n_jobs: int
+    warmup_weeks: int
+    warmup_sensitivity_weeks: int
+    slices: tuple[str, ...]
+    bootstrap_resamples: int
+    bootstrap_seed: int
+    bootstrap_confidence: float
+
+    def __post_init__(self) -> None:
+        if self.review_period < 1 or self.lead_time < 1:
+            raise ValueError("review_period and lead_time must be >= 1 day")
+        if self.last_review < self.first_review or (self.last_review - self.first_review) % self.review_period:
+            raise ValueError("last_review - first_review must be a non-negative multiple of review_period")
+        if not all(0 < q < 1 for q in self.all_levels) or len(set(self.all_levels)) != len(self.all_levels):
+            raise ValueError(f"levels must be distinct and in (0, 1): {self.all_levels}")
+        if self.headline_level not in self.levels:
+            raise ValueError("headline_level must be one of levels")
+        if self.reference not in self.drivers:
+            raise ValueError("the reference driver must be one of the drivers")
+
+    @property
+    def all_levels(self) -> tuple[float, ...]:
+        return tuple(sorted(self.levels + self.curve_only_levels))
+
+    @property
+    def protection(self) -> int:
+        """Protection interval R + L in days."""
+        return self.review_period + self.lead_time
+
+    @property
+    def reviews(self) -> tuple[int, ...]:
+        return tuple(range(self.first_review, self.last_review + 1, self.review_period))
+
+    @property
+    def last_day(self) -> int:
+        """Last simulated day (1-based)."""
+        return self.last_review + self.protection
+
+
+def load_simulation_config(path: Path | str | None = None, root: Path | str | None = None) -> SimulationConfig:
+    """Load ``configs/simulation.yaml``; relative paths resolve against ``root`` (default: repo root)."""
+    path = Path(path) if path is not None else DEFAULT_SIMULATION_CONFIG
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with path.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    sch, pol, fc, kpi, bs = raw["schedule"], raw["policy"], raw["forecast"], raw["kpis"], raw["bootstrap"]
+    return SimulationConfig(
+        output_dir=root / raw["outputs"]["dir"],
+        first_review=parse_day(sch["first_review"]),
+        last_review=parse_day(sch["last_review"]),
+        review_period=int(pol["review_period"]),
+        lead_time=int(pol["lead_time"]),
+        headline_level=float(pol["headline_level"]),
+        levels=tuple(float(q) for q in pol["levels"]),
+        curve_only_levels=tuple(float(q) for q in pol.get("curve_only_levels", [])),
+        drivers=tuple(fc["drivers"]),
+        reference=str(fc["reference"]),
+        fit_mask=str(fc["fit_mask"]),
+        n_jobs=int(fc["n_jobs"]),
+        warmup_weeks=int(kpi["warmup_weeks"]),
+        warmup_sensitivity_weeks=int(kpi["warmup_sensitivity_weeks"]),
+        slices=tuple(kpi["slices"]),
+        bootstrap_resamples=int(bs["resamples"]),
+        bootstrap_seed=int(bs["seed"]),
+        bootstrap_confidence=float(bs["confidence"]),
+    )

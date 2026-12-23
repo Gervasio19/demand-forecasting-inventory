@@ -60,3 +60,27 @@ def test_backtest_config_rejects_bad_quantiles(tmp_path):
     bad.write_text(yaml.safe_dump(raw))
     with pytest.raises(ValueError, match="strictly increasing"):
         load_backtest_config(bad)
+
+
+def test_simulation_config_loads_and_stays_out_of_the_holdout():
+    from dfio.config import load_backtest_config, load_simulation_config
+
+    sim = load_simulation_config()
+    assert (sim.review_period, sim.lead_time, sim.protection) == (7, 7, 14)
+    assert len(sim.reviews) == 51 and sim.reviews[-1] == 1899
+    assert sim.last_day == 1913 < load_backtest_config().holdout_start
+    assert sim.headline_level == 0.95 and sim.levels == (0.8, 0.9, 0.95, 0.99)
+    assert sim.all_levels == (0.5, 0.7, 0.8, 0.9, 0.95, 0.99)
+    assert (sim.warmup_weeks, sim.warmup_sensitivity_weeks) == (8, 4)
+    assert sim.drivers == ("ses", "ses_indep", "snaive7", "naive") and sim.reference == "ses"
+
+
+def test_simulation_config_rejects_misaligned_reviews():
+    import dataclasses
+
+    import pytest
+
+    from dfio.config import load_simulation_config
+
+    with pytest.raises(ValueError, match="multiple of review_period"):
+        dataclasses.replace(load_simulation_config(), last_review=1900)
