@@ -23,7 +23,7 @@ import pandas as pd
 from dfio.config import BacktestConfig, SegmentConfig, SimulationConfig, WindowSpec
 from dfio.evaluation.backtest import qcol, read_model
 from dfio.evaluation.data import BacktestData, future_at, history_at
-from dfio.forecasting.base import ForecastSpec, validate_forecast
+from dfio.forecasting.base import ForecastSpec, WindowDist, validate_forecast
 from dfio.forecasting.registry import build_model, model_fit_masks
 from dfio.inventory.policy import target_level
 
@@ -49,18 +49,28 @@ class SimulationInputs:
     excluded_units: int  # demand of simulated days before the item entered
     n_never_entered: int
     fit_seconds: float = 0.0
+    review_price: np.ndarray | None = None  # (n, V) last price known on the review evening
 
 
-def review_spec(cfg: SimulationConfig) -> ForecastSpec:
-    h = cfg.protection
-    return ForecastSpec.build(h, cfg.all_levels, [WindowSpec(f"{h}d", h)])
+@dataclass(frozen=True)
+class ReviewFit:
+    """What one driver forecast at one review: S per level and, if kept, every window distribution."""
+
+    target: np.ndarray  # (rows, K)
+    dist: WindowDist | None = None  # (rows, W)
+
+
+def review_spec(cfg: SimulationConfig, review_window: bool = False) -> ForecastSpec:
+    """The R + L window; ``review_window`` adds the blocks of R days after it (tail coverage, D139)."""
+    lengths = (cfg.protection, cfg.review_period) if review_window else (cfg.protection,)
+    return ForecastSpec.build(cfg.protection, cfg.all_levels, [WindowSpec(f"{h}d", h) for h in lengths])
 
 
 def _fit_reviews(
-    data: BacktestData, reviews: list[int], cfg: SimulationConfig, bt_cfg: BacktestConfig, seg_cfg: SegmentConfig
-) -> list[tuple[int, np.ndarray, np.ndarray, dict[str, np.ndarray]]]:
-    """(review, item rows, dormant flags, driver -> (len(rows), K) targets) for each review."""
-    spec = review_spec(cfg)
+    data: BacktestData, reviews: list[int], cfg: SimulationConfig, bt_cfg: BacktestConfig, seg_cfg: SegmentConfig, keep_dist: bool
+) -> list[tuple[int, np.ndarray, np.ndarray, dict[str, ReviewFit]]]:
+    """(review, item rows, dormant flags, driver -> fit) for each review."""
+    spec = review_spec(cfg, keep_dist)
     models = {name: build_model(name, bt_cfg) for name in cfg.drivers}
     out = []
     for origin in reviews:
@@ -70,34 +80,41 @@ def _fit_reviews(
         for name, model in models.items():
             fc = model.fit_predict(sl.history, future, spec)
             validate_forecast(fc, len(sl.rows), future, spec, f"{name}@d_{origin}")
-            s[name] = target_level(fc.window_q[:, 0, :]).astype(np.int32)
+            s[name] = ReviewFit(target_level(fc.window_q[:, 0, :]).astype(np.int32), fc.window_dist if keep_dist else None)
         out.append((origin, sl.rows, sl.dormant_at_origin, s))
     return out
+
+
+def fit_reviews(
+    data: BacktestData, cfg: SimulationConfig, bt_cfg: BacktestConfig, seg_cfg: SegmentConfig, keep_dist: bool = False
+) -> list[tuple[int, np.ndarray, np.ndarray, dict[str, ReviewFit]]]:
+    """Forecast with every driver at every review, sorted by review; independent of ``n_jobs``."""
+    if cfg.last_day > data.n_days:
+        raise ValueError(f"the simulation needs day d_{cfg.last_day} but the data ends at d_{data.n_days} (holdout)")
+    for name in cfg.drivers:
+        if cfg.fit_mask not in model_fit_masks(name, bt_cfg):
+            raise ValueError(f"driver {name!r} does not support the {cfg.fit_mask!r} fit mask")
+    reviews = list(cfg.reviews)
+    lean = dataclasses.replace(data, retro={})  # forecasters never receive retrospective flags
+    jobs = max(1, min(cfg.n_jobs, len(reviews)))
+    if jobs == 1:
+        fitted = _fit_reviews(lean, reviews, cfg, bt_cfg, seg_cfg, keep_dist)
+    else:
+        chunks = [reviews[i::jobs] for i in range(jobs)]  # interleaved: later reviews have longer histories
+        with ProcessPoolExecutor(jobs, mp_context=mp.get_context("spawn")) as pool:
+            futures = [pool.submit(_fit_reviews, lean, c, cfg, bt_cfg, seg_cfg, keep_dist) for c in chunks]
+            fitted = [row for f in futures for row in f.result()]
+    fitted.sort(key=lambda row: row[0])
+    return fitted
 
 
 def build_inputs(
     data: BacktestData, cfg: SimulationConfig, bt_cfg: BacktestConfig, seg_cfg: SegmentConfig
 ) -> SimulationInputs:
     """Fit every driver at every review and assemble the simulator inputs."""
-    if cfg.last_day > data.n_days:
-        raise ValueError(f"the simulation needs day d_{cfg.last_day} but the data ends at d_{data.n_days} (holdout)")
-    for name in cfg.drivers:
-        if cfg.fit_mask not in model_fit_masks(name, bt_cfg):
-            raise ValueError(f"driver {name!r} does not support the {cfg.fit_mask!r} fit mask")
     t0 = time.perf_counter()
-    reviews = list(cfg.reviews)
-    lean = dataclasses.replace(data, retro={})  # forecasters never receive retrospective flags
-    jobs = max(1, min(cfg.n_jobs, len(reviews)))
-    if jobs == 1:
-        fitted = _fit_reviews(lean, reviews, cfg, bt_cfg, seg_cfg)
-    else:
-        chunks = [reviews[i::jobs] for i in range(jobs)]  # interleaved: later reviews have longer histories
-        with ProcessPoolExecutor(jobs, mp_context=mp.get_context("spawn")) as pool:
-            futures = [pool.submit(_fit_reviews, lean, c, cfg, bt_cfg, seg_cfg) for c in chunks]
-            fitted = [row for f in futures for row in f.result()]
-    fitted.sort(key=lambda row: row[0])
-
-    n, v, k = len(data.items), len(reviews), len(cfg.all_levels)
+    fitted = fit_reviews(data, cfg, bt_cfg, seg_cfg)
+    n, v, k = len(data.items), len(fitted), len(cfg.all_levels)
     targets = {name: np.zeros((k, n, v), np.int32) for name in cfg.drivers}
     eligible = np.zeros((n, v), bool)
     dormant = np.zeros((n, v), bool)
@@ -105,7 +122,17 @@ def build_inputs(
         eligible[rows, r] = True
         dormant[rows, r] = dorm
         for name in cfg.drivers:
-            targets[name][:, rows, r] = s[name].T
+            targets[name][:, rows, r] = s[name].target.T
+    inputs = assemble_inputs(data, cfg, eligible, dormant, targets, cfg.all_levels)
+    return dataclasses.replace(inputs, fit_seconds=time.perf_counter() - t0)
+
+
+def assemble_inputs(
+    data: BacktestData, cfg: SimulationConfig, eligible: np.ndarray, dormant: np.ndarray, targets: dict[str, np.ndarray], levels: tuple[float, ...]
+) -> SimulationInputs:
+    """Simulator inputs from (all items, V) flags and driver -> (K, all items, V) targets."""
+    n, v = eligible.shape
+    reviews = list(cfg.reviews)
     if (np.diff(eligible.astype(np.int8), axis=1) < 0).any():
         raise RuntimeError("an item left the assortment after entering")  # impossible: first sale is permanent
     keep = eligible.any(axis=1)
@@ -127,7 +154,7 @@ def build_inputs(
         items=data.items.to_numpy()[keep].astype(str),
         review_dates=data.dates[[r - 1 for r in reviews]],
         dates=data.dates[lo:hi],
-        levels=cfg.all_levels,
+        levels=levels,
         targets={name: t[:, keep] for name, t in targets.items()},
         entry=entry[keep],
         dormant=dormant[keep],
@@ -137,7 +164,7 @@ def build_inputs(
         closed=data.closed[lo:hi].copy(),
         excluded_units=excluded,
         n_never_entered=int((~keep).sum()),
-        fit_seconds=time.perf_counter() - t0,
+        review_price=data.price[:, [r - 1 for r in reviews]][keep],
     )
 
 

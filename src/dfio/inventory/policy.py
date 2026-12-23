@@ -1,4 +1,4 @@
-"""Periodic-review order-up-to policy (R, S) with a quantile target (D76).
+"""Periodic-review order-up-to policy (R, S) with a quantile target (D76), and its (R, s, S) variant (D130).
 
 Every R days the inventory position (on hand + on order; no backorders, D05) is raised to
 S = q_tau of demand over the protection interval R + L. S comes from the forecaster's *window*
@@ -28,6 +28,10 @@ def inventory_position(on_hand: np.ndarray, on_order: np.ndarray) -> np.ndarray:
     return np.asarray(on_hand) + np.asarray(on_order)
 
 
-def order_quantity(target: np.ndarray, position: np.ndarray) -> np.ndarray:
-    """max(0, S - inventory position). The policy cannot return stock when S falls."""
-    return np.maximum(0, np.asarray(target) - np.asarray(position))
+def order_quantity(target: np.ndarray, position: np.ndarray, reorder: np.ndarray | None = None) -> np.ndarray:
+    """max(0, S - inventory position). The policy cannot return stock when S falls.
+
+    With a reorder point s, (R, s, S), nothing is ordered while the position is above s.
+    """
+    order = np.maximum(0, np.asarray(target) - np.asarray(position))
+    return order if reorder is None else np.where(np.asarray(position) <= np.asarray(reorder), order, 0)

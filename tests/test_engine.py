@@ -162,3 +162,39 @@ def test_inputs_are_validated():
         simulate(ok[:, :-1], np.zeros((1, 1, 1), int), np.zeros(1, int), R, L)
     with pytest.raises(ValueError, match="entry"):
         simulate(ok, np.zeros((1, 1, 1), int), np.array([1]), R, L)
+
+
+# ------------------------------------------------------------------ (R, s, S), D130
+
+
+def test_reorder_point_by_hand():
+    """S = 10, s = 4, weekly demand 3: positions before the reviews are 10, 7, 4, 10 -> one order of 6."""
+    led = simulate(weekly(3, 3, 3, 3, 3)[None], np.full((1, 1, 4), 10), np.zeros(1, int), R, L, np.full((1, 1, 4), 4))
+    check_ledger(led)
+    assert led.position_before[0, 0].tolist() == [10, 7, 4, 7]
+    assert led.orders[0, 0][[0, 7, 14, 21]].tolist() == [0, 0, 6, 0]
+
+
+def test_never_orders_above_the_reorder_point_and_s_minus_one_is_order_up_to():
+    rng = np.random.default_rng(8)
+    n, v = 30, 20
+    demand = rng.poisson(rng.uniform(0.1, 4, (n, 1)), (n, simulation_days(v, R, L)))
+    target, entry = rng.integers(0, 60, (1, n, v)), rng.integers(0, 5, n)
+    s = np.maximum(-1, target - rng.integers(1, 20, target.shape))
+    led = simulate(demand, target, entry, R, L, s)
+    check_ledger(led)
+    q = led.orders[:, :, np.arange(v) * R]
+    assert (q[led.position_before > s] == 0).all() and (q > 0).any()
+    base, same = simulate(demand, target, entry, R, L), simulate(demand, target, entry, R, L, target - 1)
+    for name in ("orders", "on_hand", "lost"):
+        assert (getattr(base, name) == getattr(same, name)).all()
+    broken = dataclasses.replace(led, reorder=np.where(q > 0, led.position_before - 1, s))
+    with pytest.raises(SimulationInvariantError, match="above the reorder point"):
+        check_ledger(broken)
+
+
+def test_reorder_point_is_validated():
+    demand, target = np.zeros((1, 21), int), np.full((1, 1, 2), 5)
+    for bad in (np.full((1, 1, 2), 5), np.full((1, 1, 2), -2), np.full((1, 2), 1), np.full((1, 1, 2), 1.0)):
+        with pytest.raises(ValueError):
+            simulate(demand, target, np.zeros(1, int), R, L, bad)

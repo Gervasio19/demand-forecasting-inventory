@@ -3,7 +3,8 @@
 Event order of a day (convention B):
 
     1. receipts     the order placed exactly L days ago arrives
-    2. review/order on review days: order = max(0, S - (on hand + on order))
+    2. review/order on review days: order = max(0, S - (on hand + on order)); with a reorder point s
+                    only if (on hand + on order) <= s
     3. demand       served = min(on hand, demand); the rest is lost, never backordered
 
 Review r happens on the morning of day ``r * R`` (0-based simulation day) with a target S computed
@@ -47,6 +48,7 @@ class Ledger:
     on_hand: np.ndarray  # (K, n, D) end of day
     target: np.ndarray  # (K, n, V)
     position_before: np.ndarray  # (K, n, V) inventory position just before the review
+    reorder: np.ndarray | None = None  # (K, n, V) reorder point s of (R, s, S); None = (R, S)
 
     @property
     def n_days(self) -> int:
@@ -63,9 +65,12 @@ def simulation_days(n_reviews: int, review_period: int, lead_time: int) -> int:
 
 
 def simulate(
-    demand: np.ndarray, target: np.ndarray, entry: np.ndarray, review_period: int, lead_time: int
+    demand: np.ndarray, target: np.ndarray, entry: np.ndarray, review_period: int, lead_time: int, reorder: np.ndarray | None = None
 ) -> Ledger:
-    """Run the simulation. ``demand`` (n, D) and ``target`` (K, n, V) hold non-negative integers."""
+    """Run the simulation. ``demand`` (n, D) and ``target`` (K, n, V) hold non-negative integers.
+
+    ``reorder`` (K, n, V), if given, holds integer reorder points s < S or -1 (never order).
+    """
     demand = np.asarray(demand)
     target = np.asarray(target)
     entry = np.asarray(entry, np.int64)
@@ -79,6 +84,12 @@ def simulate(
         raise ValueError("entry must hold one valid review index per item")
     if (demand < 0).any() or (target < 0).any():
         raise ValueError("demand and target must be non-negative")
+    if reorder is not None:
+        reorder = np.asarray(reorder)
+        if not np.issubdtype(reorder.dtype, np.integer) or reorder.shape != target.shape:
+            raise ValueError("reorder must be an integer array of the shape of target")
+        if (reorder < -1).any() or (reorder >= np.maximum(target, 1)).any():
+            raise ValueError("a reorder point must be in [-1, S)")
 
     demand = np.where(np.arange(d)[None, :] >= entry[:, None] * review_period, demand, 0).astype(np.int32)
     initial, receipts, orders, served, lost, on_hand = (np.zeros((k, n, d), np.int32) for _ in range(6))
@@ -99,7 +110,7 @@ def simulate(
         if is_review:
             ip = inventory_position(oh, oo)
             position_before[:, :, r] = ip
-            q = np.where(entry[None, :] <= r, order_quantity(target[:, :, r], ip), 0)
+            q = np.where(entry[None, :] <= r, order_quantity(target[:, :, r], ip, None if reorder is None else reorder[:, :, r]), 0)
             orders[:, :, day] = q
             oo += q
         s = np.minimum(oh, demand[None, :, day])
@@ -108,7 +119,7 @@ def simulate(
         oh -= s
         on_hand[:, :, day] = oh
     return Ledger(
-        review_period, lead_time, entry, demand, initial, receipts, orders, served, lost, on_hand, target, position_before
+        review_period, lead_time, entry, demand, initial, receipts, orders, served, lost, on_hand, target, position_before, reorder
     )
 
 
@@ -144,6 +155,9 @@ def check_ledger(led: Ledger) -> None:
     q = led.orders[:, :, reviews * rp]
     entered = (reviews[None, :] >= led.entry[:, None])[None]
     expected = np.where(entered, np.maximum(0, led.target - led.position_before), 0)
+    if led.reorder is not None:
+        require((q == 0) | (led.position_before <= led.reorder), "an order was placed above the reorder point")
+        expected = np.where(led.position_before <= led.reorder, expected, 0)
     require(q == expected, "an order differs from max(0, S - inventory position)")
     # what is sold never exceeds what came in, and the pipeline is what was ordered and not received
     on_order = np.cumsum(led.orders, axis=2) - np.cumsum(led.receipts, axis=2)
