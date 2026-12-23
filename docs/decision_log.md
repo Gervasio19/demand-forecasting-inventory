@@ -228,3 +228,9 @@ Phase 6 (Cost-based inventory policy) — 2026-12-23. **D127–D144 were approve
 | D143 | **Limitation stated in advance:** spreading the write-off as w·c·7/91 per cycle is an [H] approximation. It assumes that every excess unit runs the same risk of being stranded in every cycle | A dormant item's unit is more likely to be stranded than an average one |
 | D144 | Costs that never enter the comparison: warm-up, stock left at the end of the window, units before an item enters, supplier minimums and shelf space | Known gaps, the same for every policy |
 
+Phase 6, correction found by a unit test — 2026-12-23. Recorded **before any real Phase 6 run**.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D145 | **Corrects the formula of D130:** G(y) = Co·E[(y − D₁₄)⁺] + Cu·E[(D₁₄ − y)⁺], not Co·y + Cu·E[(D₁₄ − y)⁺]. The rule (largest y < S with G(y) − G(S) > K, floor 0) and every other setting are unchanged | The first form has its minimum at 1 − Co/Cu = 0.9916 instead of τ\* = Cu / (Cu + Co) = 0.99168, so K = 0 would not reproduce (R,S) as D130 requires. The corrected form charges Co only for units that are really left over and is consistent with D128. The worked example of the design (mean 14, d 2.5, S = 31) moves from s = 19 to 20 at $1 and stays at 27 at $20 |
+
