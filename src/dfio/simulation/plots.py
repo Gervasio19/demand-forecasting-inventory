@@ -51,8 +51,12 @@ def plot_tradeoff(kpis: pd.DataFrame, headline: float) -> Figure:
         ax.set_title(title)
         ax.set_xlabel(xl)
         ax.set_ylabel(yl)
-        ax.set_ylim(0, None)
-    axes[0, 0].legend(loc="upper left", title=f"ringed point: τ = {headline}", title_fontsize=8)
+        others = k.loc[k["driver"] != "naive", y]
+        top = 1.7 * others.max() / 1e3 if len(others) else None  # naive would flatten every other curve
+        ax.set_ylim(0, top)
+        if top and (k[y].max() / 1e3) > top:
+            ax.text(0.02, 0.97, f"naive continues to {k[y].max() / 1e3:,.0f}", transform=ax.transAxes, ha="left", va="top", fontsize=8, color=TEXT_2)
+    axes[0, 0].legend(loc="center left", bbox_to_anchor=(0.0, 0.62), title=f"ringed point: τ = {headline}", title_fontsize=8)
     fig.suptitle("Service vs stock per forecast driver (lower right is better)", fontsize=11, fontweight="bold", color=TEXT)
     return fig
 
@@ -65,8 +69,7 @@ def plot_achieved_csl(kpis: pd.DataFrame, levels: tuple[float, ...]) -> Figure:
     for ax, (col, title) in zip(
         axes[0], [("coverage", "Forecast coverage P(D₁₄ ≤ S)"), ("csl", "Simulated CSL, all cycles"), ("csl_demand", "Simulated CSL, cycles with demand")]
     ):
-        ax.plot([0.78, 1], [0.78, 1], color=TEXT_2, lw=0.9, ls="--")
-        ax.text(0.985, 0.955, "target", color=TEXT_2, fontsize=8, ha="right", va="top")
+        ax.plot([0.78, 1], [0.78, 1], color=TEXT_2, lw=0.9, ls="--", label="target")
         for d in _drivers(k):
             s = k[k["driver"] == d].sort_values("tau")
             color, marker = _style(d)
@@ -75,7 +78,7 @@ def plot_achieved_csl(kpis: pd.DataFrame, levels: tuple[float, ...]) -> Figure:
         ax.set_xlabel("target τ")
         ax.set_xlim(0.78, 1.0)
     axes[0, 0].set_ylabel("share of item-cycles")
-    axes[0, 0].legend(loc="lower right")
+    axes[0, 1].legend(loc="lower right")
     return fig
 
 
@@ -99,6 +102,7 @@ def plot_savings(tradeoff: pd.DataFrame, reference: str) -> Figure:
                 ax.text(i, 0, "n/c", ha="center", va="bottom", color=TEXT_2, fontsize=8)
         ax.axhline(0, color=TEXT_2, lw=0.9)
         ax.set_xticks(range(len(taus)), [f"{t:g}" for t in taus])
+        ax.set_xlim(-0.5, len(taus) - 0.5)
         ax.set_xlabel(f"τ of {d}")
         ax.set_title(f"vs {d}")
     axes[0, 0].set_ylabel(f"stock saved by {reference} at equal fill rate (%)")
@@ -134,7 +138,8 @@ def plot_stranded(summary: pd.DataFrame, headline: float) -> Figure:
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("retail value [H] of on-hand stock at the start of dormant spells (thousand USD)")
     ax.set_title(f"Stranded stock and what became of it (τ = {headline})")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.28 if len(drivers) > 2 else -0.4), ncols=3)
+    ax.set_ylim(-0.5, len(drivers) - 0.1)
+    fig.legend(loc="outside lower center", ncols=3)
     return fig
 
 

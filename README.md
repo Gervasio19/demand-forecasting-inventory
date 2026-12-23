@@ -4,7 +4,10 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** ✅ Phase 3 closed (harness, baselines, calibrated window quantile head; [report](reports/phase3_baselines.md)). Next: Phase 4, a thin end-to-end vertical slice using SES + the `nb1_window` head.
+> **Status:** ✅ Phase 4 done: forecast → policy → simulation runs end to end ([report](reports/phase4_vertical_slice.md)). Next: Phase 5, ML forecasting.
+>
+> **End-to-end result:** at the same fill rate (97.9 % of units served), weekly ordering driven by the SES forecast holds **13 % less stock** than with a seasonal naive forecast (95 % CI 11–15 %; 17 % less retail value [H]). Measured per item-cycle, the two need about the same number of units. Simulated on observed sales, so service levels are optimistic.
+>
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
 
@@ -41,6 +44,17 @@ level at the lowest total inventory cost — and how much does a better forecast
   mean that sell again. That is a forecasting problem, left to Phase 5.
 - **Masking with hindsight is biased between models:** dropping retrospectively "dormant" days
   would have made Croston the best model; the primary scenario masks only what a planner knows.
+
+## Key findings, Phase 4 ([details](reports/phase4_vertical_slice.md))
+
+- **Compare forecasts on the service-vs-stock curve, not at one target:** at τ = 0.95 the naive forecast has the
+  best service of all, with four times the stock.
+- **Hitting the service target does not prove a good forecast:** the seasonal naive covers only 84 % of 14-day
+  windows but reaches 98 % cycle service, because unstable targets ratchet stock up and it can only sell off.
+- **Calibrated is not the same as efficient:** at τ = 0.95 the calibrated window head covers 94.6 % (simpler head: 91.5 %) but
+  needs 1–6 % more stock than the simpler head at equal fill rate.
+- **Items that stop selling strand stock instead of triggering orders:** dormant items hold 11 % of stock value and
+  generate 1.4 % of demand; their restarts cause 15 % of all lost units.
 
 ## Project structure
 
@@ -93,6 +107,8 @@ python -m dfio segment             # Phase 2: closure days, stockout runs, item 
 python -m dfio backtest            # Phase 3: 13-origin backtest of 9 baselines -> data/processed/backtest/ (~6 min)
 python -m dfio backtest --optional --comparison --sensitivity  # ... plus ETS, old-window-head variants, smoothing-constant variants (~12.5 min)
 python -m dfio backtest --figures-only  # regenerate reports/figures/phase3_*.png from the saved tables
+python -m dfio simulate            # Phase 4: weekly re-fit, (R, S) policy, daily simulation -> data/processed/simulation/ (~1 min)
+python -m dfio simulate --figures-only  # regenerate reports/figures/phase4_*.png from the saved tables
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
@@ -123,7 +139,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 1 | Data acquisition & data contract | ✅ |
 | 2 | EDA & demand segmentation | ✅ |
 | 3 | Evaluation harness + baselines | ✅ |
-| 4 | Thin end-to-end vertical slice | ⏳ |
+| 4 | Thin end-to-end vertical slice | ✅ |
 | 5 | ML forecasting (LightGBM, quantiles) | ⏳ |
 | 6 | Inventory policy design | ⏳ |
 | 7 | Business simulation | ⏳ |
