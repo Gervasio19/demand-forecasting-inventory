@@ -96,6 +96,8 @@ pip install -r requirements.txt    # direct deps, pinned; also installs src/dfio
 # or, for an exact reproduction of the verified environment (incl. transitive deps):
 # pip install -r requirements-lock.txt
 
+# macOS only: LightGBM needs the OpenMP runtime -> brew install libomp   (Windows needs nothing extra)
+
 # 3. Download the data (see docs/data_acquisition.md) into data/raw/
 
 # 4. Run tests (the real-data integration test is skipped if data/raw/ is empty)
@@ -113,6 +115,10 @@ python -m dfio simulate --figures-only  # regenerate reports/figures/phase4_*.pn
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
 ```
+
+**Reproduced on Windows.** Phases 1–4 were built on macOS (arm64) and rebuilt from the raw files on Windows 11
+(x86-64) with the lock file: counts match exactly and the reported metrics agree at their printed precision
+(details and one report rounding slip: D110). All Phase 5 results come from the Windows machine (D111).
 
 **Dependency files.** `requirements.txt` lists the direct dependencies with exact pins — edit this
 one when adding a library. `requirements-lock.txt` is the full `pip freeze` of a clean venv built
