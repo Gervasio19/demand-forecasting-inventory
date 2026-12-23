@@ -14,6 +14,7 @@ COMMANDS = {
     "segment": "Phase 2 - closure days, suspected stockout runs and per-item demand segments",
     "backtest": "Phase 3 - run rolling-origin backtests for forecasting models",
     "tune-lgbm": "Phase 5 - choose LightGBM hyperparameters on data before the first backtest origin, or rehearse",
+    "evaluate-ml": "Phase 5 - pre-registered criteria, diagnostics, importance and figures from saved results",
     "optimize": "Phase 6 - compute inventory policy parameters",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
@@ -27,9 +28,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate", "tune-lgbm"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
@@ -45,6 +46,11 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="only regenerate reports/figures/phase4_*.png from the saved simulation tables",
             )
+        if name == "evaluate-ml":
+            for flag in ("backtest", "simulation", "output"):
+                sub_dir = "evaluation" if flag == "output" else flag
+                p.add_argument(f"--{flag}-dir", default=None, help=f"default: data/processed/phase5/{sub_dir}")
+            p.add_argument("--skip-importance", action="store_true", help="do not recompute gain and SHAP (needs the models)")
         if name == "tune-lgbm":
             p.add_argument("--lgbm-config", default=None, help="Phase 5 config (default: configs/lgbm.yaml)")
             p.add_argument(
@@ -218,6 +224,40 @@ def run_tune_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_evaluate_ml_cmd(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from dfio.config import (
+        REPO_ROOT, load_backtest_config, load_data_config, load_segment_config, load_simulation_config,
+    )  # fmt: skip
+    from dfio.evaluation.explain import explain
+    from dfio.evaluation.ml_report import evaluate, write_figures, write_tables
+    from dfio.evaluation.origins import OriginSchedule
+    from dfio.evaluation.pipeline import load_inputs
+    from dfio.forecasting.registry import build_model
+
+    root = REPO_ROOT / "data" / "processed" / "phase5"
+    bt_dir, sim_dir, out = (
+        Path(given).resolve() if given else root / name
+        for given, name in ((args.backtest_dir, "backtest"), (args.simulation_dir, "simulation"), (args.output_dir, "evaluation"))
+    )
+    for path in (bt_dir / "scoreboard.parquet", sim_dir / "tradeoff_secondary.parquet"):
+        if not path.is_file():
+            print(f"evaluate-ml: FAILED - {path} not found; run the backtest and the simulation first", file=sys.stderr)
+            return 1
+    bt, seg_cfg = load_backtest_config(), load_segment_config(args.segment_config)
+    data, segments = load_inputs(load_data_config(args.config), seg_cfg, bt)
+    tables = evaluate(bt_dir, sim_dir, segments, bt)
+    if not args.skip_importance:
+        tables["importance"] = explain(build_model("lgbm", bt), data, tuple(OriginSchedule.from_config(bt).origins), seg_cfg, bt)
+    write_tables(tables, out)
+    print(tables["criteria_summary"].to_string(index=False))
+    print(tables["criteria"][~tables["criteria"]["passed"]].to_string(index=False))
+    for path in write_figures(bt_dir, sim_dir, out, REPO_ROOT / "reports" / "figures", bt, load_simulation_config().headline_level):
+        print(f"wrote {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -234,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_simulate_cmd(args)
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
+    if args.command == "evaluate-ml":
+        return run_evaluate_ml_cmd(args)
     print(f"'{args.command}' is not implemented yet ({COMMANDS[args.command]}).")
     return 1
 

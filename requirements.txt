@@ -1,7 +1,7 @@
-# Runtime + dev dependencies, exact pins (Phase 1 closure 2026-12-02; Phase 2 and 3 additions).
+# Runtime + dev dependencies, exact pins (Phase 1 closure 2026-12-02; Phase 2, 3 and 5 additions).
 # Verified with Python 3.13 on macOS. Direct dependencies only; the full transitive
 # lock is requirements-lock.txt (regenerate it whenever this file changes).
-# Later phases add their own libraries (e.g. lightgbm, streamlit) when needed.
+# Later phases add their own libraries (e.g. streamlit) when needed.
 
 pandas==2.3.1
 pyarrow==25.0.1
@@ -12,6 +12,7 @@ duckdb==2.0.1
 matplotlib==3.10.5
 statsmodels==0.14.6
 scipy==1.18.1
+lightgbm==4.7.0  # macOS also needs the OpenMP runtime: brew install libomp
 
 # dev / notebooks
 pytest==9.2.0
