@@ -69,8 +69,21 @@ class AppData:
         return s
 
     def dormant(self) -> np.ndarray:
+        """(items, days) dormant days, judged on the last sales day; pages use ``dormant_at``."""
         bits = np.load(self.folder / "dormant.npy")
         return np.unpackbits(bits, axis=1, count=len(self.dates)).astype(bool)
+
+    def dormant_at(self, review: str, days: np.ndarray, known: np.ndarray) -> np.ndarray:
+        """Dormant days up to ``review`` as they were known then.
+
+        A period that ended earlier is judged with its own past. One still open on the review day counts only if
+        ``known``, the flag of that week, says so: later sales may have been needed to recognise it.
+        """
+        out = days[:, : self.dates.get_loc(pd.Timestamp(review)) + 1].copy()
+        for i in np.flatnonzero(out[:, -1] & ~known):
+            awake = np.flatnonzero(~out[i])
+            out[i, awake[-1] + 1 if len(awake) else 0 :] = False
+        return out
 
 
 def open_store(folder: Path) -> AppData:

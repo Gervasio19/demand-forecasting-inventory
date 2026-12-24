@@ -44,6 +44,25 @@ def test_no_holdout_sales_in_any_artifact():
     assert_no_holdout_sales(open_store(DEMO))
 
 
+def test_dormant_days_use_nothing_after_the_review():
+    """Same result as the detector run on sales that end on the review day."""
+    import numpy as np
+    import pandas as pd
+
+    from dfio.config import load_segment_config
+    from dfio.evaluation.masks import causal_dormant
+
+    app = open_store(DEMO)
+    closed = app.dates.isin(pd.DatetimeIndex(app.manifest["closed_days"]))
+    changed = 0
+    for review in app.reviews[::4]:
+        n = app.dates.get_loc(pd.Timestamp(review)) + 1
+        days, _ = causal_dormant(pd.Index(app.table("items")["item_id"]), app.dates[:n], np.asarray(app.sales())[:, :n].astype(np.int32), closed[:n], load_segment_config())
+        assert (app.dormant_at(review, app.dormant(), app.week(review)["dormant"].to_numpy()) == days).all()
+        changed += (app.dormant()[:, :n] != days).sum()
+    assert changed > 0  # without the correction the test would fail
+
+
 @pytest.mark.parametrize("change, message", [({"last_sales_day": "2031-09-15"}, "holdout"), ({"schema": 99}, "another version"), ({"source": "x"}, "unknown source")])
 def test_bad_manifests_are_refused(copy, change, message):
     path = copy / "manifest.json"

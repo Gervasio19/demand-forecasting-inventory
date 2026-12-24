@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 9 (the [app](#the-app)) is built and under review. Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
 > **Budget [H]: the allocation principle matters more than the optimiser.** With 60 % of the wanted stock budget, one common service level for all items costs **16 % less** than cutting every target by the same percentage. A unit-by-unit optimiser adds only **0.7 %**, so the simple rule is good enough.
 >
@@ -18,6 +18,32 @@ a store replenishment planner.
 >
 > All business costs in this project are hypothetical and labelled **[H]**. Simulated improvements
 > are not verified real-world outcomes.
+
+## The app
+
+A weekly planning tool that answers *"what should I order this week, and why?"*, in English and Vietnamese. The pictures show the **demo mode: every item, sale and price is synthetic.**
+
+![Order list of the demo: quantities, reasons and the calculation behind one line](docs/images/app_orders.png)
+
+```bash
+pip install -r app/requirements.txt          # Python 3.13; no M5 files and no LightGBM needed
+streamlit run app/streamlit_app.py --server.address localhost
+```
+
+| Page | Question |
+|---|---|
+| [This week's orders](docs/images/app_orders.png) | What to order, why, and which lines need a look? CSV download |
+| [Overview](docs/images/app_overview.png) | What does the system do, what did the study find, and which tests failed? |
+| [Demand history](docs/images/app_history.png) | How did an item, department or category sell up to today? |
+| [Forecast and uncertainty](docs/images/app_forecast.png) | How much may sell in the next 7 to 21 days, and how good are the forecasts? |
+| [Policy and budget trade-offs](docs/images/app_tradeoffs.png) | What did each simulated policy or budget cost, and how well did it serve? |
+| [Assumptions and limitations](docs/images/app_assumptions.png) | Which values are hypothetical, and what is not modelled? |
+
+Orders, targets and costs react to the week, budget, margin, holding rate, goodwill loss and write-off rates. **Service levels do not:** they are shown only for settings that were simulated.
+For the same week and stock the app returns exactly the orders of the simulation engine (test).
+
+**Full mode** shows the M5 results on a computer that holds the files: run `python -m dfio build-app-data` after Phases 5–8 (about 4 minutes), then the command above. It opens on
+`localhost` only, holds no sales of the holdout and must not be published. Deployment of the demo: [`docs/deployment.md`](docs/deployment.md).
 
 ## Question this project answers
 
@@ -140,8 +166,9 @@ demand-forecasting-inventory/
 │   ├── forecasting/    # baselines, statistical & ML models (quantile output)
 │   ├── evaluation/     # metrics, rolling-origin backtesting
 │   ├── inventory/      # safety stock, reorder policies, allocation
-│   └── simulation/     # inventory simulator & KPIs
-├── app/                # Streamlit app (reads artifacts only)
+│   ├── simulation/     # inventory simulator & KPIs
+│   └── app/            # calculations of the app, build commands, demo generator
+├── app/                # Streamlit app (reads artifacts only) and its synthetic demo data
 ├── artifacts/          # forecasts, policy parameters, simulation results (generated)
 ├── notebooks/          # narrative analysis & EDA (logic lives in src/)
 ├── reports/            # evaluation reports and figures
@@ -186,6 +213,8 @@ python -m dfio simulate --policy-config  # Phase 6: simulate and cost every poli
 
 python -m dfio stress              # Phase 7: random lead times and demand shocks, 852 simulations -> data/processed/phase7/ (~8-16 min; --jobs 2 with little memory)
 python -m dfio allocate            # Phase 8: split a stock budget six ways, 840 simulations -> data/processed/phase8/allocation/ (~10 min)
+python -m dfio build-app-data      # Phase 9: files of the app in full mode -> artifacts/app/ (~4 min)
+python -m dfio build-demo          # Phase 9: the synthetic demo -> app/demo_data/ (~1 min, needs no M5 files)
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
@@ -225,7 +254,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 6 | Inventory policy design | ✅ |
 | 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ✅ |
-| 9 | Decision-support app | ⏳ |
+| 9 | Decision-support app | built, under review |
 | 10 | Documentation & final audit | ⏳ |
 
 Key decisions and their rationale: [`docs/decision_log.md`](docs/decision_log.md).

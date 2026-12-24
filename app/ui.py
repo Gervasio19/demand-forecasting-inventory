@@ -161,7 +161,8 @@ class Context:
         return _week(_key(self.app), review or self.review, self.app)
 
     def dormant(self) -> np.ndarray:
-        return _dormant(_key(self.app), self.app)
+        """(items, days up to the review), without knowledge from later days."""
+        return self.app.dormant_at(self.review, _dormant(_key(self.app), self.app), self.week()["dormant"].to_numpy())
 
     def plan(self) -> OrderPlan:
         key, i, windows = _key(self.app), self.inputs, self.app.windows

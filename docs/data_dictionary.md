@@ -400,3 +400,21 @@ Common keys: `budget` = `60`, `70`, `80`, `90` (% of `full_budget` in `settings.
 | `budget` | common keys | means and extremes of `trace` over the reviews that govern KPI weeks; `used_share`; `floor_lowered_share` = share of reviews with a floor below 95 % |
 | `coverage` | `window` (7d–21d), `tau`, slice | as in section 9 |
 | `items/budget=….parquet` | `seed`, `policy`, `item_id` | the quantities behind every KPI |
+
+## 11. App files (`artifacts/app/`, not committed; `app/demo_data/`, synthetic, committed)
+
+Written by `python -m dfio build-app-data` (M5, about 28 MB) and `python -m dfio build-demo` (synthetic, about 1 MB) with the same code (D217–D231). Rows of `weeks/`, `sales.npy` and
+`dormant.npy` follow the order of `items`. **No file holds sales of the holdout.** Costs, budgets, lead times and stock are hypothetical [H].
+
+| File | Content |
+|---|---|
+| `manifest.json` | `source` (`M5` or `SYNTHETIC`), `schema`, dates, `reviews`, `budgets` (label → USD, `none` = no limit), `full_budget`, `state_seed`, windows and lead times, `base_costs`, `closed_days`, `files` with `sha256` |
+| `items.parquet` | `item_id`, `dept_id`, `cat_id`, `abc_class`, `demand_class` (both from sales up to the first review only) |
+| `weeks/<review>.parquet` | `entered`, `new_item`, `dormant` (known at the review), `price`; for windows of 7, 10, 14, 17 and 21 days `mean_`, `d_`, `p_zero_`, `hurdle_` = parameters of the demand distribution; per stock situation `on_hand_`, `on_order_` (units after the receipts of the day, before ordering) and `engine_` (order or opening stock of the simulation, for the equality check) |
+| `sales.npy`, `dormant.npy` | daily units (items × days, 16 bit) up to the day before the holdout; packed bits of the dormant flag judged on that last day (the app removes periods that were not yet recognisable on the review day) |
+| `scenarios.parquet` | `family` (`budget`, `policy`, `on_time`), `planner`, `budget`, `policy`, `cat_id` and the quantities behind every cost: `on_hand_value_days`, `transit_value_days`, `lost_value`, `order_lines`, `aged_value` (at sell price), `demand`, `served`, `weeks`, `ok_weeks`, `n_days`; mean over the lead-time seeds |
+| `stored_costs.parquet` | total cost, fill rate and CSL of the same settings as saved by Phases 6–8, to check the re-costing |
+| `comparisons.parquet` | saved differences between policies with 95 % intervals, base costs |
+| `models.parquet`, `calibration.parquet` | saved forecast errors and coverage, scenario A |
+
+`app/study_results.json` (committed): results of the pre-registered criteria and a few totals of the M5 study, no item-level value.

@@ -84,4 +84,26 @@ wcwidth==0.9.6
 webencodings==0.6.1
 
 # the project package itself (src/dfio), editable
+
+# Phase 9, for the tests of the app: added from the Windows environment (Python 3.13), not re-resolved on macOS
+altair==6.4.0
+anyio==4.16.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+h11==0.16.0
+idna==3.22
+itsdangerous==2.2.0
+plotly==7.3.0
+protobuf==7.37.1
+pydeck==0.9.4
+python-multipart==0.0.37
+requests==2.34.2
+starlette==1.11.2
+streamlit==1.69.0
+urllib3==2.8.1
+uvicorn==0.58.0
+watchdog==7.1.1
+websockets==17.4
+
 -e .
