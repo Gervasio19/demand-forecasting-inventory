@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 9 (the [app](#the-app)) is built and awaiting hand test. Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 9 ✅ (the [app](#the-app), hand-tested by the owner). Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
 > **Budget [H]: the allocation principle matters more than the optimiser.** With 60 % of the wanted stock budget, one common service level for all items costs **16 % less** than cutting every target by the same percentage. A unit-by-unit optimiser adds only **0.7 %**, so the simple rule is good enough.
 >
@@ -254,7 +254,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 6 | Inventory policy design | ✅ |
 | 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ✅ |
-| 9 | Decision-support app | awaiting hand test |
+| 9 | Decision-support app | ✅ |
 | 10 | Documentation & final audit | ⏳ |
 
 Key decisions and their rationale: [`docs/decision_log.md`](docs/decision_log.md).
