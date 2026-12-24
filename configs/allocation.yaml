@@ -1,0 +1,28 @@
+# Budget-constrained allocation — Phase 8. Every cost and budget value is [H]: an assumption, not Walmart data.
+# Decisions D191–D205 (docs/decision_log.md). Fixed before the first real run; not tuned on the results.
+# Lead times, seeds, bootstrap and known days come from configs/stress.yaml, costs from configs/costs.yaml,
+# the schedule from configs/simulation.yaml, tau clipping from configs/policy.yaml.
+
+outputs:
+  dir: data/processed/phase8/allocation
+  regression_dir: data/processed/phase7        # unconstrained UNI must equal its aware NV (D203)
+
+budget_levels: [0.60, 0.70, 0.80, 0.90]        # share of the average stock (on hand + on order, at cost) of unconstrained NV (D195)
+methods: [UNI, PROP, ABC, CYC, CYC-MIN, CYC-greedy]
+unconstrained: [UNI, CYC, CYC-MIN, CYC-greedy] # UNI = NV; PROP and ABC are the same policy without a budget
+
+windows:                                       # R + L and L for L = 7, 10, 14 (D194)
+  long: [14, 17, 21]
+  short: [7, 10, 14]
+
+min_fill: 0.95                                 # CYC-MIN: expected fill rate by value in every category [H] (D198)
+abc_labels_until: d_1549                       # causal ABC and demand classes (D184)
+
+criterion:                                     # A1: write-off 0 %, every budget level, two-way interval entirely below 0
+  name: A1
+  policies: [CYC, UNI]
+practical_threshold: 0.01                      # D201: a saving below 1 % of the cost of UNI is not worth the solver
+
+zero_stock_min_demand: 1.0                     # units per week; non-dormant items reported when they get nothing
+
+jobs: 2                                        # worker processes; results do not depend on it

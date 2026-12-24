@@ -20,6 +20,7 @@ COMMANDS = {
     "optimize": "Phase 6 - cost-based order-up-to levels, reorder points, tail coverage and EOQ reference",
     "stress": "Phase 7 - the Phase 6 policies under random lead times and demand shocks",
     "check-labels": "Phase 8, step 0 - repeat the checks that used full-history ABC labels with causal labels (report-only)",
+    "check-loss": "Phase 8 - synthetic check of the per-cycle loss formula (no real data)",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -332,6 +333,14 @@ def run_check_labels_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_check_loss_cmd() -> int:
+    from dfio.inventory.loss_check import check_loss
+
+    for table in check_loss():
+        print(table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+    return 0
+
+
 def run_tune_cmd(args: argparse.Namespace) -> int:
     import yaml
 
@@ -450,6 +459,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_stress_cmd(args)
     if args.command == "check-labels":
         return run_check_labels_cmd(args)
+    if args.command == "check-loss":
+        return run_check_loss_cmd()
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
     if args.command == "evaluate-ml":
