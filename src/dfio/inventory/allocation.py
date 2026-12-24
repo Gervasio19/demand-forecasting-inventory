@@ -151,6 +151,16 @@ def buying_order(method: str, steps: Steps, underage: float, overage: float, abc
     return _order(gain, gain > 0)
 
 
+def common_price_order(steps: Steps, weight: np.ndarray) -> Order:
+    """UNI for items with different holding or write-off costs: one capital price instead of one tau (D220).
+
+    With the old loss a step is worth k - (h_i + k) P(D <= s) per dollar and week. At a capital price lambda an item is
+    bought up to tau_i = 1 - (h_i + lambda) / (h_i + k). ``weight`` is (h_i + k) / (min h + k), so that equal
+    costs give exactly the keys, and therefore the orders, of ``UNI``.
+    """
+    return _order(1.0 - np.asarray(weight)[steps.item] * steps.cdf, np.ones(len(steps.cdf), bool))
+
+
 @dataclass(frozen=True)
 class Allocation:
     level: np.ndarray  # (n,) position after ordering
