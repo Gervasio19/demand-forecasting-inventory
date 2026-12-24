@@ -381,3 +381,22 @@ KPIs: `fill_rate`; `csl` = share of item-weeks (Monday to Sunday) without a lost
 `transit_cost` = average stock ordered but not received, at unit cost, **never charged holding**; `turnover` = cost of goods sold / average stock
 on hand, per year; `holding`, `stockout`, `ordering`; `write_off_50` = loss at a 50 % write-off of stock older than 91 days; `total_0` and
 `total_50` = total cost without and with it.
+
+## 10. Phase 8 outputs (`data/processed/phase8/allocation/`, not committed)
+
+Budget allocation (D193–D208), written by `python -m dfio allocate`. **Costs, lead times and budgets are hypothetical [H]** (`configs/allocation.yaml`).
+Amounts are USD over the KPI window (308 days) per simulation, averaged over 30 lead-time seeds; KPIs as in section 9. ABC and weekly classes use sales up to d_1549 only.
+
+Common keys: `budget` = `60`, `70`, `80`, `90` (% of `full_budget` in `settings.json`) or `none`; `policy` = `UNI`, `PROP`, `ABC`, `CYC`, `CYC-MIN`, `CYC-greedy`
+(a deliberately wrong solver, for teaching only). `PROP` and `ABC` without a budget equal `UNI` and are not stored.
+
+| Table | Keys | Values |
+|---|---|---|
+| `criteria` | `criterion` (A1), `budget` | CYC − UNI at write-off 0 %: `difference`, `ci_low`, `ci_high`; `relative…` = the same as a share of UNI's cost; `passed` (interval below 0); `worth_it_in_practice` (saving of at least 1 %) |
+| `comparisons` | `budget`, `policy_a`, `policy_b`, `write_off_share` | every method − UNI, and CYC-greedy − CYC: costs, difference and share with intervals, `seeds_below_zero` |
+| `summary` | common keys, `slice_dim`, `slice_value` | KPIs. Slices: `all`, category, ABC, weekly class, dormant |
+| `runs` | common keys, `seed` | KPIs of every simulation |
+| `trace` | common keys, `seed`, `review` | one weekly order. `budget_usd`; `held` / `used` = on hand + on order at cost before / after ordering; `shadow_price` = USD per week and dollar of budget (cost-based methods only); `implied_tau` = common τ (UNI only); `over` = stock already above the budget, nothing ordered; `floor` = floor applied (CYC-MIN); `n_watched` = non-dormant items with expected weekly demand ≥ 1; `n_zero` = those with no stock and no order; `stuck_value` = stock above the unconstrained target |
+| `budget` | common keys | means and extremes of `trace` over the reviews that govern KPI weeks; `used_share`; `floor_lowered_share` = share of reviews with a floor below 95 % |
+| `coverage` | `window` (7d–21d), `tau`, slice | as in section 9 |
+| `items/budget=….parquet` | `seed`, `policy`, `item_id` | the quantities behind every KPI |

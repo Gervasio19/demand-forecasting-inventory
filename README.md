@@ -4,7 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 8 complete, awaiting review ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+>
+> **Budget [H]:** if money for stock is short, lowering one common service level for all items is good enough. A unit-by-unit optimiser saves only **0.4–0.8 %** more. Filling the best sellers first costs two to four times as much, and the last 10 % of stock saves nothing measurable (post-hoc).
 >
 > **Stress test [H]:** with random late deliveries, the cost-based target costs **$25.6k less** than the uniform 95 % target if neither plans for lateness (the registered test), but only **$12.2k less** if both do (normal demand, old stock keeps its value). **If stock older than 91 days loses half its cost and both plan for lateness, the result reverses:** the 95 % target is $13.0k cheaper. The directions are the same with ±30 % demand shocks. A reorder point costs less than the cost-based target in every case tested. Same demand year as Phase 6: a stress test, not independent confirmation.
 >
@@ -101,6 +103,16 @@ Lead times, shocks and costs are hypothetical **[H]**; the demand year is the on
 - **Late deliveries make stock on hand look smaller, not the money tied up:** stock on hand plus in transit stays the same.
 - **Demand over 17 and 21 days is covered almost as well as over 14** (98.9–99.0 % at a 99.2 % target), except for the best sellers at 21 days.
 
+## Key findings, Phase 8 ([details](reports/phase8_allocation.md))
+
+Costs, lead times and budgets are hypothetical **[H]**; the demand year is the one of Phases 6 and 7. The budget covers stock on hand and on order, at 60–90 % of what the
+cost-based target would hold ($363k).
+
+- **One common service level is good enough.** The optimiser beats it at 4 of 4 budgets (registered test), by $284–1,159 in 44 weeks. That is 0.4–0.8 % of cost, below the 1 % limit set in advance.
+- **Bad rules are expensive:** cutting every target by the same percentage costs 2–19 % more, and filling class A first 94–285 % more.
+- **The last 10 % of stock saves nothing measurable** (post-hoc): a 90 % budget costs the same as no limit with $36k less stock, and $10.7k less if stock older than 91 days loses half its cost.
+- **The formula's value of an extra dollar is too high** compared with the simulation, so it ranks weeks and budgets but is not an amount to expect.
+
 ## Use of the holdout
 
 The holdout is the last 28 days of sales (d_1914–d_1941). **No forecast or policy was fitted or selected on holdout sales.** It is not
@@ -170,6 +182,7 @@ python -m dfio optimize            # Phase 6: cost-based targets and reorder poi
 python -m dfio simulate --policy-config  # Phase 6: simulate and cost every policy -> data/processed/phase6/simulation/ (~35 s)
 
 python -m dfio stress              # Phase 7: random lead times and demand shocks, 852 simulations -> data/processed/phase7/ (~8-16 min; --jobs 2 with little memory)
+python -m dfio allocate            # Phase 8: split a stock budget six ways, 840 simulations -> data/processed/phase8/allocation/ (~10 min)
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
@@ -208,7 +221,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 5 | ML forecasting (LightGBM, quantiles) | ✅ |
 | 6 | Inventory policy design | ✅ |
 | 7 | Business simulation | ✅ |
-| 8 | Budget-constrained multi-product allocation | ⏳ |
+| 8 | Budget-constrained multi-product allocation | awaiting review |
 | 9 | Decision-support app | ⏳ |
 | 10 | Documentation & final audit | ⏳ |
 
