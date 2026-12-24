@@ -3,7 +3,7 @@
 **Question: does a global LightGBM beat the best simple forecasts, and does that save stock?**
 
 **Answer: yes on the order decision, with one failed check.** At the same share of units served, `lgbm` needs
-**7.8 % less stock than `ses`** (95 % CI 5.7–10.2 %) and 21.7 % less than the seasonal naive (CI 20.6–22.9 %).
+**7.8 % less stock than `ses`** (95 % CI 5.7–10.3 %) and 21.7 % less than the seasonal naive (CI 20.6–22.9 %).
 It passes C1, C2a, C2b and C3. It **fails C4**: daily RMSSE on ABC class C is worse than `ma28_dow`.
 
 > **Read this first.** Service is measured on observed (censored) sales, so it is optimistic (D85). These are backtest
@@ -66,7 +66,7 @@ Stock saved by `lgbm` against `ses`, 95 % item-bootstrap CI:
 |---|---|---|---|
 | 0.80 | 7.1 % [5.8, 8.3] | 6.0 % [4.8, 7.3] | 11.1 % [9.6, 12.7] |
 | 0.90 | 8.4 % [7.2, 9.7] | 7.2 % [5.8, 8.8] | 11.6 % [10.0, 13.1] |
-| **0.95** | **7.8 % [5.7, 10.2]** | **6.4 % [3.9, 9.3]** | 11.2 % [9.5, 13.1] |
+| **0.95** | **7.8 % [5.7, 10.3]** | **6.4 % [3.9, 9.3]** | 11.2 % [9.5, 13.1] |
 | 0.99 ¹ | 13.6 % [12.1, 15.5] | 12.5 % [11.0, 14.8] | 13.9 % [12.2, 15.5] |
 
 ¹ 16 % of the resamples were not comparable on the fill-rate axis.

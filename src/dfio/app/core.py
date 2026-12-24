@@ -26,6 +26,7 @@ NEW_ITEM, BUDGET_FULL, BUDGET_ZERO, BUDGET_CUT, TOP_UP, OVERSTOCK, ENOUGH = REAS
     "NEW_ITEM", "BUDGET_FULL", "BUDGET_ZERO", "BUDGET_CUT", "TOP_UP", "OVERSTOCK", "ENOUGH",
 )  # fmt: skip
 LABELS = ("DORMANT", "LATE", "TARGET_UP", "TARGET_DOWN", "ZERO_STOCK")
+CHECKS = ("ZERO_STOCK", "SHORT", "DORMANT_ORDER", "LARGE_CHANGE")  # why a line needs a look (D222, D234)
 NOTABLE_CHANGE = 0.20  # label TARGET_UP / TARGET_DOWN
 LARGE_CHANGE, LARGE_UNITS = 0.50, 3  # a target change that needs a look (D222)
 
@@ -121,7 +122,8 @@ def plan_orders(week: pd.DataFrame, state: str, inputs: Inputs, budget: float, s
     })  # fmt: skip
     # needs a look (D222, D234); a budget cut counts only if it leaves less than the typical demand of 14 days
     large = (np.abs(change) >= LARGE_CHANGE * np.maximum(last_target, 1)) & (np.abs(change) >= LARGE_UNITS)
-    lines["review"] = (lines["ZERO_STOCK"] | lines["SHORT"] | (dormant & (quantity > 0)) | large) & ~new
+    lines["DORMANT_ORDER"], lines["LARGE_CHANGE"] = dormant & (quantity > 0) & ~new, large & ~new
+    lines["review"] = lines[list(CHECKS)].any(axis=1)
     keep = week["entered"].to_numpy(bool)
     return OrderPlan(lines[keep].reset_index(drop=True), a, price, share, float(position @ unit_cost))
 

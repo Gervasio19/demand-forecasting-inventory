@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dfio.app.core import LABELS, REASONS, Inputs, distribution, plan_orders, recost, target_levels, unconstrained
+from dfio.app.core import CHECKS, LABELS, REASONS, Inputs, distribution, plan_orders, recost, target_levels, unconstrained
 from dfio.config import load_cost_config
 from dfio.inventory.allocation import UNI, allocate, buying_order
 from dfio.inventory.mixture import mixture_loss
@@ -99,6 +99,7 @@ def test_reasons_labels_and_review_flags():
     quiet = tight[~tight["ZERO_STOCK"] & ~tight["DORMANT"] & (tight["quantity"] < tight["wanted"])]
     assert (quiet["review"] == quiet["SHORT"]).all() and quiet["SHORT"].any() and not quiet["SHORT"].all()
     assert not free["SHORT"].any()
+    assert (tight["review"] == tight[list(CHECKS)].any(axis=1)).all()
 
     over = orders(w, BASE, position_value(w) - 1)
     assert over.allocation.over and (over.lines["quantity"] == 0).all() and "BUDGET_FULL" in set(over.lines["reason"]) and np.isnan(over.price)

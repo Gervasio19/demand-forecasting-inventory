@@ -12,7 +12,7 @@ a store replenishment planner.
 >
 > **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k). **It reverses if old stock loses value:** the break-even is a loss of about 17 % of cost on stock older than 91 days (10 % for FOODS; post-hoc). It also fails with half the margin, and ties up $223k of stock at cost instead of $153k.
 >
-> **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.2 %), without needing future prices.
+> **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.3 %), without needing future prices.
 >
 > **Baseline result (Phase 4):** at matched pooled fill rate, the SES-driven (R, S) policy needs **12.9 % less inventory** than seasonal naive (95 % CI 11.1–14.8 %, item bootstrap). At matched cycle service level it is roughly a tie (SES needs 4.9 % *more* units at the 95 % target). Simulated on observed (censored) sales, lead time 7 days [H], no costs yet.
 >

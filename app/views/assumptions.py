@@ -30,7 +30,8 @@ with right:
     st.subheader(t("assumptions.review"))
     st.markdown(t("assumptions.review_text"))
     st.subheader(t("assumptions.reasons"))
-    st.markdown("\n".join([*(f"- **{t(f'reason_short.{r}')}** (`{r}`): {t(f'reason_help.{r}')}" for r in REASONS), *(f"- **{t(f'label.{x}')}** (`{x}`): {t(f'label_help.{x}')}" for x in LABELS)]))
+    st.markdown("\n".join(f"- **{t(f'reason_short.{r}')}** (`{r}`): {t(f'reason_help.{r}')}" for r in REASONS))
+    st.markdown(t("assumptions.labels") + "\n\n" + "\n".join(f"- **{t(f'label.{x}')}** (`{x}`): {t(f'label_help.{x}')}" for x in LABELS))
 
 st.subheader(t("assumptions.data"))
 st.markdown(t("assumptions.holdout", last=ui.day(m["last_sales_day"]), start=ui.day(m["holdout_start"])))

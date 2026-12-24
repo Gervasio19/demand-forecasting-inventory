@@ -303,9 +303,21 @@ def study_results(src: Sources) -> dict:
             raise RegressionError(f"{len(r)} stored comparisons {a} - {b}, {planner}, {budget}, {share}")
         return {k: float(r.iloc[0][k]) for k in ("cost_a", "cost_b", "difference", "ci_low", "ci_high", "relative")}
 
+    trade = _read(src.backtest_dir.parent / "simulation" / "tradeoff_secondary.parquet")
+
+    def saving(model: str) -> pd.Series:
+        """Stock saved against exponential smoothing at the fill rate of its 95 % level (criterion C3)."""
+        r = trade[(trade["reference"] == model) & (trade["comparator"] == "ses") & (trade["service"] == "fill_rate") & (trade["basis"] == "units") & (trade["tau"] == 0.95)]
+        if len(r) != 1:
+            raise RegressionError(f"{len(r)} stored stock savings of {model} against ses")
+        return r.iloc[0]
+
+    main = saving(src.policy.primary)
     return {
         "source": "M5, store CA_1, simulated weeks before the holdout; every cost is hypothetical",
         "criteria": [{"id": i, "phase": p, "passed_checks": n, "checks": m, "passed": n == m} for i, p, n, m in rows],
+        "stock_saving": {**{k: float(main[k]) for k in ("saving", "ci_low", "ci_high")}, "fill_rate": float(main["service_level"]),
+                         "saving_without_future_prices": float(saving(f"{src.policy.primary}_noprice")["saving"])},
         "a1_worth_it_in_practice": int(k8["worth_it_in_practice"].sum()),
         "differences": {
             "prop_uni_60": difference("budget", AWARE, "60", "PROP", UNI, 0.0), "cyc_uni_60": difference("budget", AWARE, "60", "CYC", UNI, 0.0),

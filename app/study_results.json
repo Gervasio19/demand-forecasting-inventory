@@ -72,6 +72,13 @@
    "passed": true
   }
  ],
+ "stock_saving": {
+  "saving": 0.07805509860341941,
+  "ci_low": 0.05732021287091245,
+  "ci_high": 0.10254751435255294,
+  "fill_rate": 0.9859901026142248,
+  "saving_without_future_prices": 0.07802910118523387
+ },
  "a1_worth_it_in_practice": 0,
  "differences": {
   "prop_uni_60": {

@@ -270,11 +270,11 @@ def controls(ready: dict[str, AppData]) -> Context:
 # ---------------------------------------------------------------------- page parts
 
 
-def header(title: str, lead: str) -> Context:
+def header(title: str, lead: str, banner: str = "common.demo_banner") -> Context:
     ctx = context()
     st.title(t(title))
     if ctx.app.synthetic:
-        st.warning(t("common.demo_banner"), icon=":material/science:")
+        st.warning(t(banner), icon=":material/science:")
     st.markdown(t(lead))
     return ctx
 

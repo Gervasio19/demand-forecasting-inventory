@@ -6,7 +6,7 @@ import streamlit as st
 import ui
 from ui import num, pct, t, usd
 
-from dfio.app.core import LABELS, REASONS
+from dfio.app.core import CHECKS, LABELS, REASONS
 
 ctx = ui.header("page.orders", "orders.lead")
 plan = ctx.plan()
@@ -31,9 +31,7 @@ cols[3].metric(t("orders.m_review"), num(lines["review"].sum()), help=t("orders.
 
 flagged = lines[lines["review"]]
 if len(flagged):
-    parts = {"zero": flagged["ZERO_STOCK"], "short": flagged["SHORT"], "dormant": flagged["DORMANT"] & (flagged["quantity"] > 0)}
-    other = ~np.logical_or.reduce(list(parts.values()))
-    st.caption(t("orders.flags") + " " + " · ".join(f"{t(f'orders.flag_{k}')}: {num(v.sum())}" for k, v in {**parts, "change": other}.items() if v.sum()))
+    st.caption(t("orders.flags") + " " + " · ".join(f"{t(f'orders.flag_{k}')}: {num(flagged[k].sum())}" for k in CHECKS if flagged[k].any()))
 if not limited:
     c = {s: ctx.costs(s).set_index(["family", "planner", "budget", "policy"])["total"] for s in (0.0, 0.5)}
     gap = {s: x["policy", "aware", "none", "NV"] - x["policy", "aware", "none", "U95"] for s, x in c.items()}
@@ -41,37 +39,26 @@ if not limited:
         st.caption(":material/warning: " + t("orders.reversal", saving=usd(-gap[0.0]), extra=usd(gap[0.5])))
 
 cut = lines[lines["cut"] > 0]
-if len(cut):  # the budget binds
+binds = len(cut) > 0
+if binds:
+    total = cut["lost_cost"].sum()
+    full_value = lines["value"].sum() + cut["cut_value"].sum()
     with st.container(border=True, key="budget_summary"):
-        st.subheader(t("orders.cut_title"))
-        total = cut["lost_cost"].sum()
-        full_value = lines["value"].sum() + cut["cut_value"].sum()
         c = st.columns(3)
-        c[0].metric(t("orders.cut_value"), usd(cut["cut_value"].sum()), t("orders.cut_value_of", share=pct(cut["cut_value"].sum() / full_value), value=usd(full_value)),
-                    delta_color="off", delta_arrow="off", help=t("orders.cut_value_help"))  # fmt: skip
-        c[1].metric(t("orders.cut_lines"), num(len(cut)), t("orders.cut_lines_of", wanted=num((lines["wanted"] > 0).sum()), zero=num((cut["quantity"] == 0).sum())),
-                    delta_color="off", delta_arrow="off")  # fmt: skip
-        c[2].metric(t("orders.cut_cost"), usd(total), t("orders.cut_cost_note"), delta_color="off", delta_arrow="off", help=t("orders.cut_cost_help"))
-        worst = cut.sort_values(["lost_cost", "item_id"], ascending=[False, True]).head(10)
-        st.markdown(t("orders.cut_top", n=num(len(worst)), share=pct(worst["lost_cost"].sum() / total if total else 0)))
-        st.dataframe(
-            worst[["item_id", "wanted", "quantity", "cut_value", "lost_units", "lost_cost"]], hide_index=True, width="stretch", height="content",
-            column_config={
-                "item_id": st.column_config.TextColumn(t("common.item")), "wanted": st.column_config.NumberColumn(t("orders.wanted"), format="localized"),
-                "quantity": st.column_config.NumberColumn(t("orders.c_quantity"), format="localized"), "cut_value": st.column_config.NumberColumn(t("orders.cut_c_value"), format="dollar"),
-                "lost_units": st.column_config.NumberColumn(t("orders.cut_c_units"), format="%.1f"), "lost_cost": st.column_config.NumberColumn(t("orders.cut_c_cost"), format="dollar"),
-            },
-        )  # fmt: skip
-        st.caption(t("orders.cut_note"))
+        c[0].markdown(t("orders.cut_value", value=usd(cut["cut_value"].sum()), share=pct(cut["cut_value"].sum() / full_value), wanted=usd(full_value)), help=t("orders.cut_value_help"))
+        c[1].markdown(t("orders.cut_lines", n=num(len(cut)), wanted=num((lines["wanted"] > 0).sum()), zero=num((cut["quantity"] == 0).sum())))
+        c[2].markdown(t("orders.cut_cost", value=usd(total)), help=t("orders.cut_cost_help"))
 
 
 def why(r) -> str:
-    text = t(f"reason.{r.reason}", need=num(r.wanted), got=num(r.quantity), have=num(r.on_hand + r.on_order), target=num(r.target_no_budget), extra=num(r.on_hand + r.on_order - r.target_no_budget))
-    tags = [t(f"label.{x}") for x in LABELS if getattr(r, x)]
-    return text + (f" [{', '.join(tags)}]" if tags else "")
+    return t(f"reason.{r.reason}", need=num(r.wanted), got=num(r.quantity), target=num(r.target_no_budget), extra=num(r.on_hand + r.on_order - r.target_no_budget))
 
 
-table = lines.assign(why=[why(r) for r in lines.itertuples()])
+def check(r) -> str:
+    return ", ".join(t(f"check.{x}", before=num(r.target_last_week)) for x in CHECKS if getattr(r, x))
+
+
+table = lines.assign(why=[why(r) for r in lines.itertuples()], check=[check(r) for r in lines.itertuples()], level=lines["on_hand"] + lines["on_order"] + lines["quantity"])
 f = st.columns([2, 2, 3, 2], vertical_alignment="bottom")
 cats = f[0].multiselect(t("common.category"), ctx.categories, placeholder=t("common.all"))
 depts = sorted(table.loc[table["cat_id"].isin(cats) if cats else slice(None), "dept_id"].unique())
@@ -94,23 +81,25 @@ elif only_action and not reasons:
     keep &= ordered | table["review"] | (table["cut"] > 0)
 view = table[keep].sort_values(["review", "value", "item_id"], ascending=[False, False, True]).reset_index(drop=True)
 
-order = ["review", "item_id", "quantity", "value", "on_hand", "on_order", "typical_14d", "high_14d", "target_no_budget", "why"]
-export = view[["item_id", "cat_id", "dept_id", "quantity", "value", "on_hand", "on_order", "typical_14d", "high_14d", "target_no_budget", "target", "reason", *LABELS, "review", "why"]]
-export = export.assign(value=export["value"].round(2)).rename(columns={"target": "target_with_budget", "value": "value_usd_hypothetical", "review": "needs_review"})
+order = ["item_id", "check", "quantity", "value", "why", "on_hand", "on_order", "target_no_budget", *(["level"] if binds else []), "typical_14d", "high_14d"]
+export = view[["item_id", "cat_id", "dept_id", "quantity", "value", "on_hand", "on_order", "target_no_budget", "level", "typical_14d", "high_14d", "reason", "why", *LABELS, "review", "check"]]
+export = export.assign(value=export["value"].round(2)).rename(columns={"target_no_budget": "target_before_budget", "level": "level_after_ordering", "value": "value_usd_hypothetical", "review": "needs_review", "check": "review_reason"})
 g[2].download_button(t("orders.download"), export.to_csv(index=False).encode("utf-8-sig"), f"orders_{'DEMO_' if ctx.app.synthetic else ''}{ctx.review}.csv", "text/csv",
                      icon=":material/download:", width="stretch", on_click="ignore")  # fmt: skip
 
 C = st.column_config
-units = {"format": "localized", "width": 80}
+units = {"format": "localized"}
+wide = {"en": (206, 134, 139, 130), "vi": (196, 144, 162, 108)}[ui.lang()]  # reasons and headers fit; the columns up to the level fill 1440 px
 event = st.dataframe(
     view, column_order=order, hide_index=True, height=460, width="stretch", key=f"table_{ctx.mode}", on_select="rerun", selection_mode="single-row",
     column_config={
-        "review": C.CheckboxColumn(t("orders.c_review"), width=70, help=t("orders.m_review_help")),
-        "item_id": C.TextColumn(t("common.item"), pinned=True),
-        "quantity": C.NumberColumn(t("orders.c_quantity"), **units), "value": C.NumberColumn(t("orders.c_value"), format="dollar", width=95, help=t("orders.m_value_help")),
-        "on_hand": C.NumberColumn(t("orders.c_on_hand"), **units), "on_order": C.NumberColumn(t("orders.c_on_order"), help=t("orders.c_on_order_help"), **units),
-        "typical_14d": C.NumberColumn(t("orders.c_typical"), help=t("orders.c_typical_help"), format="localized", width=115), "high_14d": C.NumberColumn(t("orders.c_high"), help=t("orders.c_high_help"), format="localized", width=95),
-        "target_no_budget": C.NumberColumn(t("orders.c_target"), help=t("orders.c_target_help"), format="localized", width=105), "why": C.TextColumn(t("orders.c_why"), width=430),
+        "item_id": C.TextColumn(t("common.item"), pinned=True, width=135),
+        "check": C.TextColumn(t("orders.c_review"), width=wide[0], help=t("orders.m_review_help")),
+        "quantity": C.NumberColumn(t("orders.c_quantity"), width=56, **units), "value": C.NumberColumn(t("orders.c_value"), format="dollar", width=74, help=t("orders.m_value_help")),
+        "why": C.TextColumn(t("orders.c_why"), width=wide[1], help=t("orders.c_why_help")),
+        "on_hand": C.NumberColumn(t("orders.c_on_hand"), width=68, **units), "on_order": C.NumberColumn(t("orders.c_on_order"), width=70, help=t("orders.c_on_order_help"), **units),
+        "target_no_budget": C.NumberColumn(t("orders.c_target"), width=wide[2], help=t("orders.c_target_help"), **units), "level": C.NumberColumn(t("orders.c_level"), width=wide[3], help=t("orders.c_level_help"), **units),
+        "typical_14d": C.NumberColumn(t("orders.c_typical"), width=115, help=t("orders.c_typical_help"), **units), "high_14d": C.NumberColumn(t("orders.c_high"), width=95, help=t("orders.c_high_help"), **units),
     },
 )  # fmt: skip
 st.caption(t("orders.shown", n=num(len(view)), all=num(len(table))))
@@ -124,9 +113,11 @@ if rows and rows[0] < len(view):
     left, right = st.columns([2, 3])
     with left:
         st.subheader(r["item_id"])
+        if labels := [t(f"label.{x}") for x in LABELS if r[x]]:
+            st.caption(t("orders.labels", labels=", ".join(labels)))
         st.markdown(t("orders.math", target=num(r["target_no_budget"]), on_hand=num(r["on_hand"]), on_order=num(r["on_order"]), need=num(r["wanted"])))
         if r["reason"] != "NEW_ITEM" and r["quantity"] < r["wanted"]:
-            st.markdown(t("orders.math_budget", got=num(r["quantity"]), level=num(r["target"])))
+            st.markdown(t("orders.math_budget", got=num(r["quantity"]), level=num(r["level"])))
         tau = ctx.inputs.best_tau(r["cat_id"])
         st.markdown(t("orders.level", often=ui.out_of(tau)))
         if limited and not plan.allocation.over and plan.tau[r["cat_id"]] < tau:
@@ -144,6 +135,18 @@ if rows and rows[0] < len(view):
         ui.show(fig, "mini")
 else:
     st.caption(t("orders.select_hint"))
+if binds:
+    worst = cut.sort_values(["lost_cost", "item_id"], ascending=[False, True]).head(10)
+    with st.expander(t("orders.cut_top", n=num(len(worst)), share=pct(worst["lost_cost"].sum() / total if total else 0))):
+        st.dataframe(
+            worst[["item_id", "wanted", "quantity", "cut_value", "lost_units", "lost_cost"]], hide_index=True, width="stretch", height="content",
+            column_config={
+                "item_id": C.TextColumn(t("common.item")), "wanted": C.NumberColumn(t("orders.wanted"), format="localized"), "quantity": C.NumberColumn(t("orders.c_quantity"), format="localized"),
+                "cut_value": C.NumberColumn(t("orders.cut_c_value"), format="dollar"), "lost_units": C.NumberColumn(t("orders.cut_c_units"), format="%.1f"),
+                "lost_cost": C.NumberColumn(t("orders.cut_c_cost"), format="dollar"),
+            },
+        )  # fmt: skip
+        st.caption(t("orders.cut_note"))
 if limited and not plan.allocation.over:
     with st.expander(t("orders.split_title")):
         st.markdown(t("orders.split_text", price=num(100 * plan.price, 1)))

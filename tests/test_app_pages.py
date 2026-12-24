@@ -71,7 +71,8 @@ def test_every_page_opens(both_modes, page, mode, lang):
     at = start(page, lang=lang, mode=mode)
     text = words(at)
     assert at.title[0].value == TEXTS[lang][f"page.{page}"]
-    assert (TEXTS[lang]["common.demo_banner"] in text) == (mode == "demo")
+    banner, other = ("overview", "common") if page == "overview" else ("common", "overview")
+    assert (TEXTS[lang][f"{banner}.demo_banner"] in text) == (mode == "demo") and TEXTS[lang][f"{other}.demo_banner"] not in text
     assert not re.search(r"\{\w+\}|\bnan\b|\binf\b", text), text
 
 
@@ -106,8 +107,12 @@ def test_the_budget_summary_shows_what_was_removed(both_modes, mode, lang):
         limit = {} if budget is None else {f"limit_{mode}": True, f"budget_{mode}": budget}
         return start(lang=lang, mode=mode, **{f"review_{mode}": review, f"state_{mode}": "80"}, **limit)
 
-    def value(at, key):
-        return float(re.sub(r"[^\d]", "", next(m for m in at.metric if m.label == texts[key]).value))
+    def number(key, at):
+        """The first number of a summary text, whatever the language."""
+        pattern = re.escape(texts[key]).replace(re.escape("{value}"), "(?P<x>.+?)").replace(re.escape("{n}"), "(?P<x>.+?)")
+        pattern = re.sub(r"\\\{\w+\\\}", ".+?", pattern)
+        (found,) = [m for e in at.markdown if (m := re.fullmatch(pattern, e.value))]
+        return float(re.sub(r"[^\d]", "", found["x"]))
 
     def summary(at):  # the order list carries the same columns, hidden
         return [d.value for d in at.dataframe if "lost_cost" in d.value.columns and "review" not in d.value.columns]
@@ -115,19 +120,52 @@ def test_the_budget_summary_shows_what_was_removed(both_modes, mode, lang):
     free = page()
     all_orders = orders_table(free)
     for at in (free, page(10_000_000)):  # no limit, and a limit that does not bind
-        assert texts["orders.cut_title"] not in words(at) and not summary(at)
+        assert texts["orders.cut_note"] not in words(at) and not summary(at) and "level" not in shown_columns(at)
     for budget in (round(app.states["80"]), 1):  # a tight budget, and one that is already used up
         at = page(budget)
-        text, table = words(at), orders_table(at)
-        assert texts["orders.cut_title"] in text and texts["orders.cut_note"] in text and texts["orders.cut_cost_note"] in text
-        assert "[H]" in texts["orders.cut_note"] and "[H]" in texts["orders.cut_cost"] and "[H]" in texts["orders.cut_c_cost"]
-        assert value(at, "orders.cut_value") == pytest.approx(all_orders["value"].sum() - table["value"].sum(), abs=1)
+        table = orders_table(at)
+        assert texts["orders.cut_note"] in words(at) and "level" in shown_columns(at)
+        assert all("[H]" in texts[k] for k in ("orders.cut_value", "orders.cut_cost", "orders.cut_note", "orders.cut_c_cost"))
+        assert number("orders.cut_value", at) == pytest.approx(all_orders["value"].sum() - table["value"].sum(), abs=1)
         (worst,) = summary(at)
+        assert not any(e.proto.expanded for e in at.expander)  # the ten items do not push the order list down
         with_cut = all_orders.set_index("item_id")["quantity"].sub(table.set_index("item_id")["quantity"], fill_value=0) > 0
-        assert value(at, "orders.cut_lines") == with_cut.sum()
+        assert number("orders.cut_lines", at) == with_cut.sum()
         assert len(worst) == 10 and worst["lost_cost"].is_monotonic_decreasing and set(worst["item_id"]) <= set(with_cut[with_cut].index)
         assert set(with_cut[with_cut].index) <= set(table["item_id"])  # an item cut to zero stays in the list
-        assert 0 < worst["lost_cost"].sum() <= value(at, "orders.cut_cost") + 1
+        assert 0 < worst["lost_cost"].sum() <= number("orders.cut_cost", at) + 1
+        assert (table["level"] == table["on_hand"] + table["on_order"] + table["quantity"]).all()
+        assert (table["level"] < table["target_no_budget"]).eq(table["cut"] > 0).all()
+
+
+def shown_columns(at) -> list[str]:
+    return list(next(d for d in at.dataframe if "review" in d.value.columns).proto.column_order)
+
+
+@pytest.mark.parametrize("lang", ["en", "vi"])
+def test_every_flagged_line_says_why_and_no_sentence_is_long(demo_only, lang):
+    """The widths of the two text columns fit these lengths at 1440 px (checked in a browser)."""
+    app, flagged = open_store(DEMO), 0
+    for i, state in ((1, "60"), (10, "60"), (18, "none"), (26, "80")):
+        kw = {} if state == "none" else {"limit_demo": True, "budget_demo": round(app.states[state])}
+        table = orders_table(start(lang=lang, review_demo=app.reviews[i], state_demo=state, **kw))
+        assert ((table["check"] != "") == table["review"]).all()
+        assert table["why"].str.len().max() <= 21 and table["check"].str.len().max() <= 33
+        flagged += table["review"].sum()
+    assert flagged
+
+
+@pytest.mark.parametrize("lang", ["en", "vi"])
+@pytest.mark.parametrize("mode", ["full", "demo"])
+def test_the_main_result_comes_first_and_from_the_saved_study(both_modes, mode, lang):
+    at = start("overview", lang=lang, mode=mode)
+    saved = json.loads((APP / "study_results.json").read_text(encoding="utf-8"))["stock_saving"]
+    show = lambda x: f"{100 * x:.1f}".replace(".", "," if lang == "vi" else ".")  # noqa: E731
+    text = next(e.value for e in at.markdown if "LightGBM" in e.value)
+    assert all(show(saved[k]) in text for k in ("saving", "ci_low", "ci_high", "fill_rate", "saving_without_future_prices"))
+    assert TEXTS[lang]["overview.main_note"] in words(at)
+    order = [e.value for e in at.markdown]
+    assert order.index(text) < next(i for i, x in enumerate(order) if x.startswith("- **"))
 
 
 @pytest.mark.parametrize("state", ["none", "90", "80", "70", "60"])
