@@ -1,0 +1,9 @@
+# Everything the app needs, and nothing of the pipeline (no LightGBM). Verified with Python 3.13.
+# Streamlit Community Cloud reads this file because it lies next to app/streamlit_app.py.
+streamlit==1.69.0
+plotly==7.3.0
+pandas==2.3.1
+numpy==2.3.2
+pyarrow==25.0.1
+scipy==1.18.1
+pyyaml==6.0.3

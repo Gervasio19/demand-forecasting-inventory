@@ -1,0 +1,129 @@
+"""This week's orders: what to order, and why (D221, D222)."""
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+import ui
+from ui import num, pct, t, usd
+
+from dfio.app.core import LABELS, REASONS
+
+ctx = ui.header("page.orders", "orders.lead")
+plan = ctx.plan()
+lines = plan.lines
+ordered = lines["quantity"] > 0
+limited = np.isfinite(ctx.budget)
+
+if ctx.costs_changed:
+    st.info(t("common.costs_changed"), icon=":material/calculate:")
+if any(ctx.inputs.write_off.values()):
+    st.info(t("orders.write_off_note"), icon=":material/calculate:")
+if plan.allocation.over:
+    st.error(t("orders.over", held=usd(plan.held), budget=usd(ctx.budget)), icon=":material/block:")
+
+st.subheader(t("orders.headline", day=ui.day(ctx.review), lines=num(ordered.sum()), value=usd(lines["value"].sum())))
+cols = st.columns(4)
+cols[0].metric(t("orders.m_lines"), num(ordered.sum()), help=t("orders.m_lines_help", n=num(len(lines))))
+cols[1].metric(t("orders.m_value"), usd(lines["value"].sum()), help=t("orders.m_value_help"))
+cols[2].metric(t("orders.m_budget"), usd(plan.allocation.used), t("orders.m_budget_of", budget=usd(ctx.budget)) if limited else t("orders.m_budget_none"),
+               delta_color="off", delta_arrow="off", help=t("orders.m_budget_help"))  # fmt: skip
+cols[3].metric(t("orders.m_review"), num(lines["review"].sum()), help=t("orders.m_review_help"))
+
+flagged = lines[lines["review"]]
+if len(flagged):
+    half = (flagged["quantity"] > 0) & (2 * flagged["quantity"] < flagged["wanted"])
+    parts = {"zero": flagged["ZERO_STOCK"], "none": flagged["reason"] == "BUDGET_ZERO", "half": half, "dormant": flagged["DORMANT"] & (flagged["quantity"] > 0)}
+    other = ~np.logical_or.reduce(list(parts.values()))
+    st.caption(t("orders.flags") + " " + " · ".join(f"{t(f'orders.flag_{k}')}: {num(v.sum())}" for k, v in {**parts, "change": other}.items() if v.sum()))
+if not limited:
+    c = {s: ctx.costs(s).set_index(["family", "planner", "budget", "policy"])["total"] for s in (0.0, 0.5)}
+    gap = {s: x["policy", "aware", "none", "NV"] - x["policy", "aware", "none", "U95"] for s, x in c.items()}
+    if gap[0.0] < 0 < gap[0.5]:
+        st.caption(":material/warning: " + t("orders.reversal", saving=usd(-gap[0.0]), extra=usd(gap[0.5])))
+
+
+def why(r) -> str:
+    text = t(f"reason.{r.reason}", need=num(r.wanted), got=num(r.quantity), have=num(r.on_hand + r.on_order), target=num(r.target_no_budget), extra=num(r.on_hand + r.on_order - r.target_no_budget))
+    tags = [t(f"label.{x}") for x in LABELS if getattr(r, x)]
+    return text + (f" [{', '.join(tags)}]" if tags else "")
+
+
+table = lines.assign(why=[why(r) for r in lines.itertuples()])
+f = st.columns([2, 2, 3, 2], vertical_alignment="bottom")
+cats = f[0].multiselect(t("common.category"), ctx.categories, placeholder=t("common.all"))
+depts = sorted(table.loc[table["cat_id"].isin(cats) if cats else slice(None), "dept_id"].unique())
+chosen = f[1].multiselect(t("common.department"), depts, placeholder=t("common.all"))
+reasons = f[2].multiselect(t("orders.reason"), [r for r in REASONS if (table["reason"] == r).any()], format_func=ui.names("reason_short.", REASONS), placeholder=t("common.all"))
+search = f[3].text_input(t("orders.search"), placeholder="DEMO_01" if ctx.app.synthetic else "HOBBIES_1")
+g = st.columns([3, 3, 2], vertical_alignment="center")
+only_review = g[0].toggle(t("orders.only_review"), help=t("orders.m_review_help"))
+only_action = g[1].toggle(t("orders.only_action"), value=True, disabled=only_review, help=t("orders.only_action_help"))
+
+keep = pd.Series(True, index=table.index)
+for column, values in (("cat_id", cats), ("dept_id", chosen), ("reason", reasons)):
+    if values:
+        keep &= table[column].isin(values)
+if search:
+    keep &= table["item_id"].str.contains(search.strip(), case=False, regex=False)
+if only_review:
+    keep &= table["review"]
+elif only_action and not reasons:
+    keep &= ordered | table["review"]
+view = table[keep].sort_values(["review", "value", "item_id"], ascending=[False, False, True]).reset_index(drop=True)
+
+order = ["review", "item_id", "quantity", "value", "on_hand", "on_order", "typical_14d", "high_14d", "target_no_budget", "why"]
+export = view[["item_id", "cat_id", "dept_id", "quantity", "value", "on_hand", "on_order", "typical_14d", "high_14d", "target_no_budget", "target", "reason", *LABELS, "review", "why"]]
+export = export.assign(value=export["value"].round(2)).rename(columns={"target": "target_with_budget", "value": "value_usd_hypothetical", "review": "needs_review"})
+g[2].download_button(t("orders.download"), export.to_csv(index=False).encode("utf-8-sig"), f"orders_{'DEMO_' if ctx.app.synthetic else ''}{ctx.review}.csv", "text/csv",
+                     icon=":material/download:", width="stretch", on_click="ignore")  # fmt: skip
+
+C = st.column_config
+units = {"format": "localized", "width": 80}
+event = st.dataframe(
+    view, column_order=order, hide_index=True, height=460, width="stretch", key=f"table_{ctx.mode}", on_select="rerun", selection_mode="single-row",
+    column_config={
+        "review": C.CheckboxColumn(t("orders.c_review"), width=70, help=t("orders.m_review_help")),
+        "item_id": C.TextColumn(t("common.item"), pinned=True),
+        "quantity": C.NumberColumn(t("orders.c_quantity"), **units), "value": C.NumberColumn(t("orders.c_value"), format="dollar", width=95, help=t("orders.m_value_help")),
+        "on_hand": C.NumberColumn(t("orders.c_on_hand"), **units), "on_order": C.NumberColumn(t("orders.c_on_order"), help=t("orders.c_on_order_help"), **units),
+        "typical_14d": C.NumberColumn(t("orders.c_typical"), help=t("orders.c_typical_help"), format="localized", width=115), "high_14d": C.NumberColumn(t("orders.c_high"), help=t("orders.c_high_help"), format="localized", width=95),
+        "target_no_budget": C.NumberColumn(t("orders.c_target"), help=t("orders.c_target_help"), format="localized", width=105), "why": C.TextColumn(t("orders.c_why"), width=430),
+    },
+)  # fmt: skip
+st.caption(t("orders.shown", n=num(len(view)), all=num(len(table))))
+
+rows = event.selection.rows
+if rows and rows[0] < len(view):
+    r = view.loc[rows[0]]
+    st.session_state[f"item_{ctx.mode}"] = r["item_id"]
+    st.session_state.pop(f"forecast_item_{ctx.mode}", None)
+    st.session_state.pop(f"history_item_{ctx.mode}", None)
+    left, right = st.columns([2, 3])
+    with left:
+        st.subheader(r["item_id"])
+        st.markdown(t("orders.math", target=num(r["target_no_budget"]), on_hand=num(r["on_hand"]), on_order=num(r["on_order"]), need=num(r["wanted"])))
+        if r["reason"] != "NEW_ITEM" and r["quantity"] < r["wanted"]:
+            st.markdown(t("orders.math_budget", got=num(r["quantity"]), level=num(r["target"])))
+        tau = ctx.inputs.best_tau(r["cat_id"])
+        st.markdown(t("orders.level", often=ui.out_of(tau)))
+        if limited and not plan.allocation.over and plan.tau[r["cat_id"]] < tau:
+            st.markdown(t("orders.level_budget", often=ui.out_of(max(plan.tau[r["cat_id"]], 0))))
+        st.markdown(t("orders.demand", typical=num(r["typical_14d"]), often=ui.out_of(0.9), high=num(r["high_14d"])))
+        st.page_link("views/forecast.py", label=t("orders.to_forecast"), icon=":material/query_stats:")
+    with right:
+        i = ctx.items.index[ctx.items["item_id"] == r["item_id"]][0]
+        end = ctx.app.dates.get_loc(pd.Timestamp(ctx.review)) + 1
+        weekly = np.asarray(ctx.app.sales()[i, end - 26 * 7 : end]).reshape(-1, 7).sum(axis=1)
+        fig = ui.figure(260, showlegend=False)
+        fig.add_bar(x=ctx.app.dates[end - 26 * 7 + 6 : end : 7], y=weekly, marker_color=ui.SERIES[0], marker_cornerradius=3, hovertemplate="%{x|%d/%m/%Y}: %{y}<extra></extra>")
+        fig.update_layout(title={"text": t("orders.mini"), "font": {"size": 14}})
+        ui.month_axis(fig)
+        ui.show(fig, "mini")
+else:
+    st.caption(t("orders.select_hint"))
+if limited and not plan.allocation.over:
+    with st.expander(t("orders.split_title")):
+        st.markdown(t("orders.split_text", price=num(100 * plan.price, 1)))
+        by = lines.groupby("cat_id").agg(quantity=("quantity", "sum"), value=("value", "sum"), wanted=("wanted", "sum")).reset_index()
+        st.dataframe(pd.DataFrame({t("common.category"): by["cat_id"], t("orders.c_quantity"): by["quantity"].map(num), t("orders.wanted"): by["wanted"].map(num),
+                                   t("orders.c_value"): by["value"].map(lambda x: "$" + num(x)), t("orders.split_tau"): by["cat_id"].map(lambda c: pct(plan.tau[c], 1))}), hide_index=True)  # fmt: skip

@@ -1,0 +1,9 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"  # the chart colours are chosen for a light page
+primaryColor = "#257de0"
