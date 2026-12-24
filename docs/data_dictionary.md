@@ -418,3 +418,13 @@ Written by `python -m dfio build-app-data` (M5, about 28 MB) and `python -m dfio
 | `models.parquet`, `calibration.parquet` | saved forecast errors and coverage, scenario A |
 
 `app/study_results.json` (committed): results of the pre-registered criteria and a few totals of the M5 study, no item-level value.
+
+## 12. Phase 10 outputs (not committed, except the lock file)
+
+| Path | Content |
+|---|---|
+| `reports/phase10_holdout_lock.json` (committed) | when the holdout was opened, commit, registration commit, hash of code and configuration |
+| `data/processed/phase10/holdout/`, `rehearsal/` | `backtest/`, `simulation/`, `policy/`, `policy_simulation/` as in sections 5 to 8, for three reviews; `summary/`: `h1`, `accuracy`, `calibration`, `dormant_calibration`, `dormant_demand`, `stock_saving`, `driver_kpis`, `policy_costs`, `policy_comparisons`, `per_review`. **Holds holdout sales; never read by the app** |
+| `data/processed/phase10/reproduction/` | CA_1 computed again, same tables as sections 5 to 10 |
+| `data/interim/TX_1/`, `data/processed/TX_1/` | the same tables for store TX_1, model cache included; `known_ahead.parquet` = calendar and prices up to d_1927, without sales. ABC and demand classes use sales up to d_1549 only |
+| `data/processed/TX_1/audit/tests.parquet` | one row per registered comparison: `test`, `a`, `b`, `setting`, `difference` (A − B; for T2 the saving), `ci_low`, `ci_high`, `relative…`, `verdict`, `overall` (S5, S7), `too_small_to_matter`; `t2_points` = saving per τ and basis; `s1_cells` = coverage per cell |

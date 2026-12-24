@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 9 ✅ (the [app](#the-app), hand-tested by the owner). Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 10, final audit done, publication pending ([report](reports/phase10_final_audit.md)): **2 of 3 primary claims pass, 1 fails.** Phase 9 ✅ (the [app](#the-app), hand-tested by the owner). Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
 > **Budget [H]: the allocation principle matters more than the optimiser.** With 60 % of the wanted stock budget, one common service level for all items costs **16 % less** than cutting every target by the same percentage. A unit-by-unit optimiser adds only **0.7 %**, so the simple rule is good enough.
 >
@@ -12,7 +12,7 @@ a store replenishment planner.
 >
 > **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k). **It reverses if old stock loses value:** the break-even is a loss of about 17 % of cost on stock older than 91 days (10 % for FOODS; post-hoc). It also fails with half the margin, and ties up $223k of stock at cost instead of $153k.
 >
-> **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.3 %), without needing future prices.
+> **ML result:** at matched pooled fill rate, the LightGBM-driven policy needs **7.8 % less inventory** than the SES-driven one (95 % CI 5.7–10.3 %), without needing future prices. **This saving did not repeat in a second store (TX_1): 2.3 %, −3.6 to +6.8 %, a registered FAIL.** The lower forecast error did repeat: about 12 % lower there and about 13 % lower on the holdout.
 >
 > **Baseline result (Phase 4):** at matched pooled fill rate, the SES-driven (R, S) policy needs **12.9 % less inventory** than seasonal naive (95 % CI 11.1–14.8 %, item bootstrap). At matched cycle service level it is roughly a tie (SES needs 4.9 % *more* units at the 95 % target). Simulated on observed (censored) sales, lead time 7 days [H], no costs yet.
 >
@@ -142,6 +142,17 @@ cost-based target would hold ($363k).
   than 91 days loses half its cost.
 - **The formula's value of an extra dollar is too high** compared with the simulation, so it ranks weeks and budgets but is not an amount to expect.
 
+## Key findings, Phase 10 ([details](reports/phase10_final_audit.md))
+
+Registered before any code or run ([registration](docs/phase10_registration.md)); nothing was changed after the results. Costs are hypothetical **[H]**.
+
+- **H1 PASS.** On the holdout of CA_1, opened once, LightGBM has a lower 14-day wQL than SES: 0.156 against 0.179 (difference −0.0227, −0.0296 to −0.0162).
+- **T1 PASS.** The same in store TX_1, never analysed before: 0.185 against 0.211 (−0.0256, −0.0300 to −0.0215).
+- **T2 FAIL.** The stock saving of CA_1 does not repeat in TX_1. Afterwards, a quarter of the extra lost units was traced to one best seller that returned after a break in sales;
+  this is an explanation, not a new result.
+- **The policy results repeat:** the cost-based target is cheaper than the 95 % target if stock keeps its value and dearer at a 50 % write-off; reorder points and one common service level under a budget win again.
+- **Budget:** at a 50 % write-off 80 % is again the cheapest level tested. Without write-off the 90 % budget is not equivalent to no limit in TX_1: it is 1.1 % cheaper, so the registered equivalence is not confirmed.
+
 ## Use of the holdout
 
 The holdout is the last 28 days of sales (d_1914–d_1941). **No forecast or policy was fitted or selected on holdout sales.** It is not
@@ -149,7 +160,7 @@ fully unseen, though: the Phase 2 analysis and the item labels made there (ABC b
 the ABC labels are part of some pass/fail checks, among them C2a and C4 of Phase 5. The
 [full list](reports/phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule) is in the Phase 7 report. With labels that only look back, no decision changes; C4 would be a narrow pass instead of the
 registered fail ([check](reports/phase8_label_check.md)). From now on, any label
-used for a decision must be built only from data available at that time. The holdout is used once, in Phase 10.
+used for a decision must be built only from data available at that time. The holdout was used once, in Phase 10, behind a [lock file](reports/phase10_holdout_lock.json).
 
 ## Project structure
 
@@ -215,6 +226,8 @@ python -m dfio stress              # Phase 7: random lead times and demand shock
 python -m dfio allocate            # Phase 8: split a stock budget six ways, 840 simulations -> data/processed/phase8/allocation/ (~10 min)
 python -m dfio build-app-data      # Phase 9: files of the app in full mode -> artifacts/app/ (~4 min)
 python -m dfio build-demo          # Phase 9: the synthetic demo -> app/demo_data/ (~1 min, needs no M5 files)
+python -m dfio external-check      # Phase 10: the frozen pipeline on store TX_1, then the registered tests -> data/processed/TX_1/ (~1 h)
+python -m dfio reproduce           # Phase 10: CA_1 again, compared with every saved table -> data/processed/phase10/reproduction/
 
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
@@ -255,7 +268,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ✅ |
 | 9 | Decision-support app | ✅ |
-| 10 | Documentation & final audit | ⏳ |
+| 10 | Final audit ✅ ([report](reports/phase10_final_audit.md)), documentation & publication | ⏳ |
 
 Key decisions and their rationale: [`docs/decision_log.md`](docs/decision_log.md).
 
