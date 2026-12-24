@@ -280,3 +280,9 @@ Phase 7 (Business simulation and stress testing) — 2026-12-24. **D157–D175 w
 | D173 | **Report-only addition 2: each shock is one fixed random path.** The intervals do **not** cover the uncertainty of the shock draw | Only items and lead-time seeds are resampled |
 | D174 | **Report-only addition 3: aware against unaware** is always shown with the extra inventory at cost next to the change in service and in total cost, at both 0 % and 50 % write-off | Better service bought with stock must not look free |
 | D175 | **Stop rules.** The run stops without results if the L = 7 regression differs from Phase 6, if an inventory, lead-time or cost reconciliation check fails, if holdout sales would be read, or if a registered rule or value would have to change. Ordinary bugs that violate this specification may be fixed; each one is logged | Unattended run |
+
+Phase 7, implementation details — 2026-12-24. Recorded **before the real Phase 7 run**; no registered rule or value changed.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D176 | **Details the design left open.** Department draws use `default_rng([20261223, k, 1])`, one row per department in alphabetical order. The 28 shock days are drawn in one call over items (alphabetical) and days. Units in transit are also checked against orders × days travelled in every run. The real run uses 2 worker processes instead of 3 because the machine is short of memory; results do not depend on it | Written down so that the run can be repeated exactly |

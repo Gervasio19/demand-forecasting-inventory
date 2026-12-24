@@ -18,6 +18,7 @@ COMMANDS = {
     "tune-lgbm": "Phase 5 - choose LightGBM hyperparameters on data before the first backtest origin, or rehearse",
     "evaluate-ml": "Phase 5 - pre-registered criteria, diagnostics, importance and figures from saved results",
     "optimize": "Phase 6 - cost-based order-up-to levels, reorder points, tail coverage and EOQ reference",
+    "stress": "Phase 7 - the Phase 6 policies under random lead times and demand shocks",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -30,16 +31,20 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
-        if name == "optimize":
+        if name == "stress":
+            p.add_argument("--stress-config", default=None, help="scenarios (default: configs/stress.yaml)")
+            p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
+            p.add_argument("--figures-only", action="store_true", help="only regenerate reports/figures/phase7_*.png from the saved tables")
+        if name in ("optimize", "stress"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
             p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
             p.add_argument("--policy-config", default=None, help="Phase 6 policies (default: configs/policy.yaml)")
-            p.add_argument("--jobs", type=int, default=None, help="worker processes (default: forecast.n_jobs)")
-        if name in ("optimize", "simulate"):
+            p.add_argument("--jobs", type=int, default=None, help="worker processes; results do not depend on it (default: the config)")
+        if name in ("optimize", "simulate", "stress"):
             p.add_argument("--cost-config", default=None, help="hypothetical costs (default: configs/costs.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
@@ -252,6 +257,45 @@ def run_policy_simulation_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_stress_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import (
+        REPO_ROOT, load_backtest_config, load_cost_config, load_data_config, load_policy_config, load_segment_config, load_simulation_config,
+        load_stress_config,
+    )  # fmt: skip
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.forecasting.base import ForecastContractError, LeakageError
+    from dfio.forecasting.frozen import FrozenModelError
+    from dfio.simulation.costing import CostReconciliationError
+    from dfio.simulation.engine import SimulationInvariantError
+    from dfio.simulation.policy_pipeline import RegressionError
+    from dfio.simulation.stress import format_stress_summary, stress_command
+    from dfio.simulation.stress_plots import write_stress_figures
+
+    cfg = _with_dir(load_stress_config(args.stress_config), args.output_dir)
+    if args.jobs:
+        cfg = dataclasses.replace(cfg, n_jobs=args.jobs)
+    try:
+        if args.figures_only:
+            if not (cfg.output_dir / "criteria.parquet").is_file():
+                raise MissingInputError(f"no tables in {cfg.output_dir}; run without --figures-only first")
+            for path in write_stress_figures(cfg.output_dir, REPO_ROOT / "reports" / "figures"):
+                print(f"wrote {path}")
+            return 0
+        report = stress_command(
+            load_data_config(args.config), load_segment_config(args.segment_config), load_backtest_config(args.backtest_config),
+            load_simulation_config(args.simulation_config), load_cost_config(args.cost_config), load_policy_config(args.policy_config), cfg,
+            log=lambda m: print(m, flush=True),
+        )  # fmt: skip
+    except (
+        MissingInputError, DataContractError, ForecastContractError, LeakageError, FrozenModelError, SimulationInvariantError,
+        CostReconciliationError, RegressionError, ValueError,
+    ) as err:  # fmt: skip
+        print(f"stress: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_stress_summary(report))
+    return 0
+
+
 def run_tune_cmd(args: argparse.Namespace) -> int:
     import yaml
 
@@ -366,6 +410,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_simulate_cmd(args)
     if args.command == "optimize":
         return run_optimize_cmd(args)
+    if args.command == "stress":
+        return run_stress_cmd(args)
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
     if args.command == "evaluate-ml":
