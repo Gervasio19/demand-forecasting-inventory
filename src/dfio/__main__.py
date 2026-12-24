@@ -22,6 +22,8 @@ COMMANDS = {
     "check-labels": "Phase 8, step 0 - repeat the checks that used full-history ABC labels with causal labels (report-only)",
     "check-loss": "Phase 8 - synthetic check of the per-cycle loss formula (no real data)",
     "allocate": "Phase 8 - split a stock budget over all items: six methods, simulated and costed",
+    "build-app-data": "Phase 9 - everything the app reads in full mode, checked against the saved results (local M5 files)",
+    "build-demo": "Phase 9 - the synthetic demo data of the app (no M5 files needed)",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -74,6 +76,8 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="only regenerate reports/figures/phase4_*.png from the saved simulation tables",
             )
+        if name in ("build-app-data", "build-demo"):
+            p.add_argument("--output-dir", default=None, help=f"default: {'artifacts/app' if name == 'build-app-data' else 'app/demo_data'}")
         if name == "evaluate-ml":
             for flag in ("backtest", "simulation", "output"):
                 sub_dir = "evaluation" if flag == "output" else flag
@@ -476,6 +480,29 @@ def run_evaluate_ml_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_build_app_cmd(args: argparse.Namespace) -> int:
+    """`build-app-data` and `build-demo`."""
+    from dfio.app.build import build_app_data, default_sources, write_study_results
+    from dfio.app.demo import build_demo
+    from dfio.config import REPO_ROOT
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.forecasting.frozen import FrozenModelError
+    from dfio.simulation.allocation_loop import BudgetError
+    from dfio.simulation.policy_pipeline import RegressionError
+
+    demo = args.command == "build-demo"
+    out = Path(args.output_dir).resolve() if args.output_dir else REPO_ROOT / ("app/demo_data" if demo else "artifacts/app")
+    try:
+        report = build_demo(out) if demo else build_app_data(default_sources(), out)
+        if not demo and not args.output_dir:
+            print(f"wrote {write_study_results(default_sources(), REPO_ROOT / 'app' / 'study_results.json')}")
+    except (MissingInputError, DataContractError, FrozenModelError, RegressionError, BudgetError, ValueError) as err:
+        print(f"{args.command}: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print("\n".join([f"{args.command}: OK - {report.out_dir} ({report.size_mb:.1f} MB, {report.seconds:.0f} s)", *(f"  {c}" for c in report.checks)]))
+    return 0
+
+
 def _use_utf8_output() -> None:
     """Redirected output on Windows defaults to cp1252, which cannot encode the summaries (e.g. tau)."""
     for stream in (sys.stdout, sys.stderr):
@@ -507,6 +534,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_check_labels_cmd(args)
     if args.command == "allocate":
         return run_allocate_cmd(args)
+    if args.command in ("build-app-data", "build-demo"):
+        return run_build_app_cmd(args)
     if args.command == "check-loss":
         return run_check_loss_cmd()
     if args.command == "tune-lgbm":

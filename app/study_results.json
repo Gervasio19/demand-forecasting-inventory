@@ -1,0 +1,126 @@
+{
+ "source": "M5, store CA_1, simulated weeks before the holdout; every cost is hypothetical",
+ "criteria": [
+  {
+   "id": "C1",
+   "phase": 5,
+   "passed_checks": 1,
+   "checks": 1,
+   "passed": true
+  },
+  {
+   "id": "C2a",
+   "phase": 5,
+   "passed_checks": 16,
+   "checks": 16,
+   "passed": true
+  },
+  {
+   "id": "C2b",
+   "phase": 5,
+   "passed_checks": 8,
+   "checks": 8,
+   "passed": true
+  },
+  {
+   "id": "C3",
+   "phase": 5,
+   "passed_checks": 13,
+   "checks": 13,
+   "passed": true
+  },
+  {
+   "id": "C4",
+   "phase": 5,
+   "passed_checks": 14,
+   "checks": 15,
+   "passed": false
+  },
+  {
+   "id": "P1",
+   "phase": 6,
+   "passed_checks": 1,
+   "checks": 1,
+   "passed": true
+  },
+  {
+   "id": "P2",
+   "phase": 6,
+   "passed_checks": 5,
+   "checks": 6,
+   "passed": false
+  },
+  {
+   "id": "R1",
+   "phase": 7,
+   "passed_checks": 3,
+   "checks": 3,
+   "passed": true
+  },
+  {
+   "id": "R2",
+   "phase": 7,
+   "passed_checks": 3,
+   "checks": 3,
+   "passed": true
+  },
+  {
+   "id": "A1",
+   "phase": 8,
+   "passed_checks": 4,
+   "checks": 4,
+   "passed": true
+  }
+ ],
+ "a1_worth_it_in_practice": 0,
+ "differences": {
+  "prop_uni_60": {
+   "cost_a": 189037.69336460545,
+   "cost_b": 158967.893619735,
+   "difference": 30069.7997448704,
+   "ci_low": 25635.89061891753,
+   "ci_high": 35148.87582958591,
+   "relative": 0.18915643316505137
+  },
+  "cyc_uni_60": {
+   "cost_a": 157809.0444563335,
+   "cost_b": 158967.893619735,
+   "difference": -1158.849163401524,
+   "ci_low": -1830.1352743921054,
+   "ci_high": -447.99928580809757,
+   "relative": -0.007289831531476361
+  },
+  "nv_u95_unaware_0": {
+   "cost_a": 82275.18355459998,
+   "cost_b": 107841.65737216205,
+   "difference": -25566.47381756206,
+   "ci_low": -29548.14887902229,
+   "ci_high": -21846.7437055287,
+   "relative": -0.23707419229780605
+  },
+  "nv_u95_unaware_50": {
+   "cost_a": 133437.1388628316,
+   "cost_b": 137898.04870697387,
+   "difference": -4460.90984414227,
+   "ci_low": -8716.155626502348,
+   "ci_high": -297.80917785306247,
+   "relative": -0.03234933261181577
+  },
+  "nv_u95_aware_0": {
+   "cost_a": 78863.46056225026,
+   "cost_b": 91056.5241819284,
+   "difference": -12193.063619678116,
+   "ci_low": -15491.701317817151,
+   "ci_high": -8989.145040574169,
+   "relative": -0.13390653475105985
+  },
+  "nv_u95_aware_50": {
+   "cost_a": 137106.0795664704,
+   "cost_b": 124069.14712502643,
+   "difference": 13036.932441443952,
+   "ci_low": 8977.419040260847,
+   "ci_high": 16806.11499652898,
+   "relative": 0.10507795647459743
+  }
+ }
+}
