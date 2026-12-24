@@ -7,9 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dfio.app.core import LABELS, REASONS, Inputs, plan_orders, recost, target_levels, unconstrained
+from dfio.app.core import LABELS, REASONS, Inputs, distribution, plan_orders, recost, target_levels, unconstrained
 from dfio.config import load_cost_config
 from dfio.inventory.allocation import UNI, allocate, buying_order
+from dfio.inventory.mixture import mixture_loss
 from dfio.simulation.costing import cost_components
 
 LONG, SHORT, PROBS = (14, 17, 21), (7, 10, 14), (0.8, 0.15, 0.05)
@@ -91,12 +92,40 @@ def test_reasons_labels_and_review_flags():
     tight = orders(w, BASE, position_value(w) + 60).lines.set_index("item_id")
     assert {"BUDGET_ZERO", "BUDGET_CUT"} <= set(tight["reason"])
     cut = tight[tight["reason"] == "BUDGET_CUT"]
-    assert (cut["quantity"] < cut["wanted"]).all() and tight.loc[tight["reason"] == "BUDGET_ZERO", "review"].all()
-    quiet = cut[~cut["ZERO_STOCK"] & ~cut["DORMANT"]]
-    assert (quiet["review"] == (2 * quiet["quantity"] < quiet["wanted"])).all()  # a small cut alone needs no look
+    assert (cut["quantity"] < cut["wanted"]).all()
+    # a cut needs a look exactly if it leaves less than the typical demand of 14 days (D234)
+    held = tight["on_hand"] + tight["on_order"] + tight["quantity"]
+    assert (tight["SHORT"] == ((tight["quantity"] < tight["wanted"]) & (held < tight["typical_14d"]) & (tight["reason"] != "NEW_ITEM"))).all()
+    quiet = tight[~tight["ZERO_STOCK"] & ~tight["DORMANT"] & (tight["quantity"] < tight["wanted"])]
+    assert (quiet["review"] == quiet["SHORT"]).all() and quiet["SHORT"].any() and not quiet["SHORT"].all()
+    assert not free["SHORT"].any()
 
     over = orders(w, BASE, position_value(w) - 1)
     assert over.allocation.over and (over.lines["quantity"] == 0).all() and "BUDGET_FULL" in set(over.lines["reason"]) and np.isnan(over.price)
+
+
+def test_what_the_budget_removed():
+    """Value, lines and the lost-sales estimate of the cut, against the closed form of the expected loss (D235)."""
+    w = week()
+    inputs = Inputs(0.4, B.holding_rate, 0.05, B.order_line)
+    free, over = orders(w, inputs, np.inf), orders(w, inputs, position_value(w, inputs) - 1)
+    assert (free.lines[["cut", "cut_value", "lost_units", "lost_cost"]] == 0).all().all()
+    e = w[w["entered"]].reset_index(drop=True)
+
+    def lost(level):  # units lost between the arrival of this order and of the next one
+        return mixture_loss([distribution(e, x) for x in LONG], PROBS, level) - mixture_loss([distribution(e, x) for x in SHORT], PROBS, level)
+
+    sums = []
+    for plan in (orders(w, inputs, position_value(w, inputs) + 200), orders(w, inputs, position_value(w, inputs) + 60), over):
+        x = plan.lines
+        assert (x["cut"] == x["wanted"] - x["quantity"]).all() and (x["cut"] >= 0).all()
+        assert x["cut_value"].sum() == pytest.approx(free.lines["value"].sum() - x["value"].sum())
+        held = x["on_hand"] + x["on_order"] + x["quantity"]
+        expected = np.where(x["cut"] > 0, lost(held.to_numpy()) - lost(x["target_no_budget"].to_numpy()), 0)
+        assert x["lost_units"].to_numpy() == pytest.approx(expected, abs=1e-9)
+        assert x["lost_cost"].to_numpy() == pytest.approx(expected * e["price"].to_numpy(np.float64) * (0.4 + 0.05), abs=1e-9)
+        sums.append(x["lost_cost"].sum())
+    assert 0 < sums[0] < sums[1] < sums[2]  # a smaller budget loses more
 
 
 def test_target_changes():

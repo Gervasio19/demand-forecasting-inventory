@@ -93,7 +93,41 @@ def test_every_text_is_used_and_exists():
 
 
 def orders_table(at) -> pd.DataFrame:
-    return at.dataframe[0].value
+    return next(d.value for d in at.dataframe if "review" in d.value.columns)
+
+
+@pytest.mark.parametrize("lang", ["en", "vi"])
+@pytest.mark.parametrize("mode", ["full", "demo"])
+def test_the_budget_summary_shows_what_was_removed(both_modes, mode, lang):
+    app, texts = open_store(DEMO), TEXTS[lang]
+    review = app.reviews[10]
+
+    def page(budget=None):
+        limit = {} if budget is None else {f"limit_{mode}": True, f"budget_{mode}": budget}
+        return start(lang=lang, mode=mode, **{f"review_{mode}": review, f"state_{mode}": "80"}, **limit)
+
+    def value(at, key):
+        return float(re.sub(r"[^\d]", "", next(m for m in at.metric if m.label == texts[key]).value))
+
+    def summary(at):  # the order list carries the same columns, hidden
+        return [d.value for d in at.dataframe if "lost_cost" in d.value.columns and "review" not in d.value.columns]
+
+    free = page()
+    all_orders = orders_table(free)
+    for at in (free, page(10_000_000)):  # no limit, and a limit that does not bind
+        assert texts["orders.cut_title"] not in words(at) and not summary(at)
+    for budget in (round(app.states["80"]), 1):  # a tight budget, and one that is already used up
+        at = page(budget)
+        text, table = words(at), orders_table(at)
+        assert texts["orders.cut_title"] in text and texts["orders.cut_note"] in text and texts["orders.cut_cost_note"] in text
+        assert "[H]" in texts["orders.cut_note"] and "[H]" in texts["orders.cut_cost"] and "[H]" in texts["orders.cut_c_cost"]
+        assert value(at, "orders.cut_value") == pytest.approx(all_orders["value"].sum() - table["value"].sum(), abs=1)
+        (worst,) = summary(at)
+        with_cut = all_orders.set_index("item_id")["quantity"].sub(table.set_index("item_id")["quantity"], fill_value=0) > 0
+        assert value(at, "orders.cut_lines") == with_cut.sum()
+        assert len(worst) == 10 and worst["lost_cost"].is_monotonic_decreasing and set(worst["item_id"]) <= set(with_cut[with_cut].index)
+        assert set(with_cut[with_cut].index) <= set(table["item_id"])  # an item cut to zero stays in the list
+        assert 0 < worst["lost_cost"].sum() <= value(at, "orders.cut_cost") + 1
 
 
 @pytest.mark.parametrize("state", ["none", "90", "80", "70", "60"])

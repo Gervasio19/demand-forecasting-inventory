@@ -4,7 +4,7 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 9 (the [app](#the-app)) is built and under review. Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 9 (the [app](#the-app)) is built and awaiting hand test. Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
 > **Budget [H]: the allocation principle matters more than the optimiser.** With 60 % of the wanted stock budget, one common service level for all items costs **16 % less** than cutting every target by the same percentage. A unit-by-unit optimiser adds only **0.7 %**, so the simple rule is good enough.
 >
@@ -23,7 +23,7 @@ a store replenishment planner.
 
 A weekly planning tool that answers *"what should I order this week, and why?"*, in English and Vietnamese. The pictures show the **demo mode: every item, sale and price is synthetic.**
 
-![Order list of the demo: quantities, reasons and the calculation behind one line](docs/images/app_orders.png)
+![Orders page of the demo on an 80 % budget: what the budget removed, then the order list with quantities and reasons](docs/images/app_orders.png)
 
 ```bash
 pip install -r app/requirements.txt          # Python 3.13; no M5 files and no LightGBM needed
@@ -32,7 +32,7 @@ streamlit run app/streamlit_app.py --server.address localhost
 
 | Page | Question |
 |---|---|
-| [This week's orders](docs/images/app_orders.png) | What to order, why, and which lines need a look? CSV download |
+| [This week's orders](docs/images/app_orders.png) | What to order, why, what the budget removed, and which lines need a look? CSV download |
 | [Overview](docs/images/app_overview.png) | What does the system do, what did the study find, and which tests failed? |
 | [Demand history](docs/images/app_history.png) | How did an item, department or category sell up to today? |
 | [Forecast and uncertainty](docs/images/app_forecast.png) | How much may sell in the next 7 to 21 days, and how good are the forecasts? |
@@ -254,7 +254,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 6 | Inventory policy design | ✅ |
 | 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ✅ |
-| 9 | Decision-support app | built, under review |
+| 9 | Decision-support app | awaiting hand test |
 | 10 | Documentation & final audit | ⏳ |
 
 Key decisions and their rationale: [`docs/decision_log.md`](docs/decision_log.md).

@@ -1,4 +1,4 @@
-"""This week's orders: what to order, and why (D221, D222)."""
+"""This week's orders: what to order, why, and what the budget removed (D221, D234, D235)."""
 
 import numpy as np
 import pandas as pd
@@ -31,8 +31,7 @@ cols[3].metric(t("orders.m_review"), num(lines["review"].sum()), help=t("orders.
 
 flagged = lines[lines["review"]]
 if len(flagged):
-    half = (flagged["quantity"] > 0) & (2 * flagged["quantity"] < flagged["wanted"])
-    parts = {"zero": flagged["ZERO_STOCK"], "none": flagged["reason"] == "BUDGET_ZERO", "half": half, "dormant": flagged["DORMANT"] & (flagged["quantity"] > 0)}
+    parts = {"zero": flagged["ZERO_STOCK"], "short": flagged["SHORT"], "dormant": flagged["DORMANT"] & (flagged["quantity"] > 0)}
     other = ~np.logical_or.reduce(list(parts.values()))
     st.caption(t("orders.flags") + " " + " · ".join(f"{t(f'orders.flag_{k}')}: {num(v.sum())}" for k, v in {**parts, "change": other}.items() if v.sum()))
 if not limited:
@@ -40,6 +39,30 @@ if not limited:
     gap = {s: x["policy", "aware", "none", "NV"] - x["policy", "aware", "none", "U95"] for s, x in c.items()}
     if gap[0.0] < 0 < gap[0.5]:
         st.caption(":material/warning: " + t("orders.reversal", saving=usd(-gap[0.0]), extra=usd(gap[0.5])))
+
+cut = lines[lines["cut"] > 0]
+if len(cut):  # the budget binds
+    with st.container(border=True, key="budget_summary"):
+        st.subheader(t("orders.cut_title"))
+        total = cut["lost_cost"].sum()
+        full_value = lines["value"].sum() + cut["cut_value"].sum()
+        c = st.columns(3)
+        c[0].metric(t("orders.cut_value"), usd(cut["cut_value"].sum()), t("orders.cut_value_of", share=pct(cut["cut_value"].sum() / full_value), value=usd(full_value)),
+                    delta_color="off", delta_arrow="off", help=t("orders.cut_value_help"))  # fmt: skip
+        c[1].metric(t("orders.cut_lines"), num(len(cut)), t("orders.cut_lines_of", wanted=num((lines["wanted"] > 0).sum()), zero=num((cut["quantity"] == 0).sum())),
+                    delta_color="off", delta_arrow="off")  # fmt: skip
+        c[2].metric(t("orders.cut_cost"), usd(total), t("orders.cut_cost_note"), delta_color="off", delta_arrow="off", help=t("orders.cut_cost_help"))
+        worst = cut.sort_values(["lost_cost", "item_id"], ascending=[False, True]).head(10)
+        st.markdown(t("orders.cut_top", n=num(len(worst)), share=pct(worst["lost_cost"].sum() / total if total else 0)))
+        st.dataframe(
+            worst[["item_id", "wanted", "quantity", "cut_value", "lost_units", "lost_cost"]], hide_index=True, width="stretch", height="content",
+            column_config={
+                "item_id": st.column_config.TextColumn(t("common.item")), "wanted": st.column_config.NumberColumn(t("orders.wanted"), format="localized"),
+                "quantity": st.column_config.NumberColumn(t("orders.c_quantity"), format="localized"), "cut_value": st.column_config.NumberColumn(t("orders.cut_c_value"), format="dollar"),
+                "lost_units": st.column_config.NumberColumn(t("orders.cut_c_units"), format="%.1f"), "lost_cost": st.column_config.NumberColumn(t("orders.cut_c_cost"), format="dollar"),
+            },
+        )  # fmt: skip
+        st.caption(t("orders.cut_note"))
 
 
 def why(r) -> str:
@@ -68,7 +91,7 @@ if search:
 if only_review:
     keep &= table["review"]
 elif only_action and not reasons:
-    keep &= ordered | table["review"]
+    keep &= ordered | table["review"] | (table["cut"] > 0)
 view = table[keep].sort_values(["review", "value", "item_id"], ascending=[False, False, True]).reset_index(drop=True)
 
 order = ["review", "item_id", "quantity", "value", "on_hand", "on_order", "typical_14d", "high_14d", "target_no_budget", "why"]

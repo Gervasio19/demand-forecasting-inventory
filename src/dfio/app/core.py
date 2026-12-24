@@ -1,4 +1,4 @@
-"""What the app computes live: target levels, the budget split, the order list and re-costing (D219-D224).
+"""What the app computes live: target levels, the budget split, the order list and re-costing (D219-D224, D234, D235).
 
 Nothing here simulates. Service levels and total costs of a policy come only from stored simulations.
 """
@@ -107,19 +107,34 @@ def plan_orders(week: pd.DataFrame, state: str, inputs: Inputs, budget: float, s
     notable = np.abs(change) >= NOTABLE_CHANGE * np.maximum(last_target, 1)
     dormant = week["dormant"].to_numpy(bool)
     d14 = distribution(week, 14)
+    typical = dist_quantile(d14, 0.5).astype(np.int64)
+    cut = wanted - quantity  # units that only the budget took away
+    lost = cut_loss(steps, a.level, position)
     lines = pd.DataFrame({
         "item_id": week["item_id"].astype(str), "cat_id": week["cat_id"].astype(str), "dept_id": week["dept_id"].astype(str),
         "quantity": quantity, "value": quantity * unit_cost, "on_hand": on_hand, "on_order": on_order,
-        "typical_14d": dist_quantile(d14, 0.5).astype(np.int64), "high_14d": dist_quantile(d14, 0.9).astype(np.int64),
+        "typical_14d": typical, "high_14d": dist_quantile(d14, 0.9).astype(np.int64),
         "target": np.minimum(top, a.level), "target_no_budget": top, "wanted": wanted, "target_last_week": last_target,
         "reason": code, "DORMANT": dormant, "LATE": on_order > 0, "TARGET_UP": notable & (change > 0), "TARGET_DOWN": notable & (change < 0),
-        "ZERO_STOCK": (on_hand == 0) & (top > 0) & ~new,
+        "ZERO_STOCK": (on_hand == 0) & (top > 0) & ~new, "SHORT": (cut > 0) & (a.level < typical) & ~new,
+        "cut": cut, "cut_value": cut * unit_cost, "lost_units": lost, "lost_cost": lost * np.where(week["entered"], week["price"].to_numpy(np.float64), 0.0) * cu,
     })  # fmt: skip
-    # needs a look (D222); a cut alone does not count, because a tight budget cuts almost every item
+    # needs a look (D222, D234); a budget cut counts only if it leaves less than the typical demand of 14 days
     large = (np.abs(change) >= LARGE_CHANGE * np.maximum(last_target, 1)) & (np.abs(change) >= LARGE_UNITS)
-    lines["review"] = (lines["ZERO_STOCK"] | (code == BUDGET_ZERO) | ((quantity > 0) & (2 * quantity < wanted)) | (dormant & (quantity > 0)) | large) & ~new
+    lines["review"] = (lines["ZERO_STOCK"] | lines["SHORT"] | (dormant & (quantity > 0)) | large) & ~new
     keep = week["entered"].to_numpy(bool)
     return OrderPlan(lines[keep].reset_index(drop=True), a, price, share, float(position @ unit_cost))
+
+
+def cut_loss(steps: Steps, level: np.ndarray, position: np.ndarray) -> np.ndarray:
+    """Extra units expected to be lost per item because the budget stops at ``level`` instead of the target (D235).
+
+    F(level) - F(S), F = lost units of the one week between the arrival of this order and of the next one (D194).
+    A model estimate from the forecast, not a simulation.
+    """
+    item = steps.item
+    left_out = steps.unit >= np.maximum(level, position)[item]
+    return np.bincount(item[left_out], steps.loss[left_out], steps.n_items)
 
 
 # ---------------------------------------------------------------------- re-costing
