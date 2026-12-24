@@ -24,6 +24,9 @@ COMMANDS = {
     "allocate": "Phase 8 - split a stock budget over all items: six methods, simulated and costed",
     "build-app-data": "Phase 9 - everything the app reads in full mode, checked against the saved results (local M5 files)",
     "build-demo": "Phase 9 - the synthetic demo data of the app (no M5 files needed)",
+    "reproduce": "Phase 10 - rerun CA_1 into a separate folder and compare every table with the saved one",
+    "final-holdout": "Phase 10 - H1 on the holdout of CA_1, once; --rehearsal runs the same code on earlier days",
+    "external-check": "Phase 10 - the frozen pipeline on the second store, then T1, T2 and S1-S7",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -76,6 +79,10 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="only regenerate reports/figures/phase4_*.png from the saved simulation tables",
             )
+        if name in ("reproduce", "external-check"):
+            p.add_argument("--steps", default=None, help="comma-separated steps (default: all, in order)")
+        if name == "final-holdout":
+            p.add_argument("--rehearsal", action="store_true", help="reviews that end on d_1913, compared with the saved results; does not open the holdout")
         if name in ("build-app-data", "build-demo"):
             p.add_argument("--output-dir", default=None, help=f"default: {'artifacts/app' if name == 'build-app-data' else 'app/demo_data'}")
         if name == "evaluate-ml":
@@ -503,6 +510,45 @@ def run_build_app_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_audit_cmd(args: argparse.Namespace) -> int:
+    """`reproduce`, `final-holdout` and `external-check` (docs/phase10_registration.md)."""
+    from dfio.config import REPO_ROOT
+    from dfio.evaluation.audit import load_audit_config
+
+    def log(m):
+        print(m, flush=True)
+
+    folder = REPO_ROOT / "data" / "processed" / "phase10"
+    steps = tuple(x.strip() for x in args.steps.split(",")) if getattr(args, "steps", None) else None
+    if args.command == "reproduce":
+        from dfio.evaluation import reproduce
+
+        reproduce.run_reproduction(folder / "reproduction", steps or reproduce.STEPS, log=log)
+        return 0
+    if args.command == "external-check":
+        from dfio.evaluation import external
+        from dfio.stores import load_store
+
+        cfg = load_audit_config()
+        external.run_store(load_store(cfg.store), cfg, steps or external.STEPS, log)
+        return 0
+    from dfio.evaluation import holdout
+    from dfio.stores import base_settings
+
+    base, cfg = base_settings(), load_audit_config()
+    if args.rehearsal:
+        run = holdout.rehearse_holdout(base, cfg, folder / "rehearsal", log=log)
+        print(holdout.format_run(run, "final-holdout: REHEARSAL (d_1886 to d_1913, not the holdout)"))
+        return 0
+    try:
+        run = holdout.open_holdout(base, cfg, folder / "holdout", folder / "rehearsal", log=log)
+    except holdout.HoldoutLockError as err:
+        print(f"final-holdout: REFUSED - {err}", file=sys.stderr)
+        return 1
+    print(holdout.format_run(run, "final-holdout: OPENED"))
+    return 0
+
+
 def _use_utf8_output() -> None:
     """Redirected output on Windows defaults to cp1252, which cannot encode the summaries (e.g. tau)."""
     for stream in (sys.stdout, sys.stderr):
@@ -538,6 +584,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_build_app_cmd(args)
     if args.command == "check-loss":
         return run_check_loss_cmd()
+    if args.command in ("reproduce", "final-holdout", "external-check"):
+        return run_audit_cmd(args)
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
     if args.command == "evaluate-ml":

@@ -1,0 +1,15 @@
+# Second store of the final audit (Phase 10, D243, D249).
+# Only what differs from CA_1 because it is another store. Models, policies, costs and tests always come from
+# the shared files in configs/; any other key in this file is an error.
+
+store_id: TX_1                          # chosen by name before looking at its data
+sales: sales_train_validation.csv       # ends on d_1913: the sales of d_1914-d_1941 cannot be read
+n_days: 1913
+last_date: "2016-04-24"
+known_until: d_1927                     # calendar and shelf prices, known in advance [H] (D171); no sales
+labels_until: d_1549                    # causal ABC and demand classes, closure rule (D184, D248)
+
+folders:                                # nothing is written outside them
+  interim: data/interim/TX_1
+  processed: data/processed/TX_1
+  figures: reports/figures/TX_1

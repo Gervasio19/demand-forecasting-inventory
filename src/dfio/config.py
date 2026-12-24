@@ -38,6 +38,9 @@ class DataConfig:
     last_date: pd.Timestamp
     sales_long_path: Path
     validation_report_path: Path
+    known_ahead_path: Path | None = None  # calendar and prices without sales; None = the sales table carries them
+    known_days: int | None = None  # days in that table
+    labels_until: int | None = None  # another store: labels and closures from sales up to this day only (D243, D248)
 
     @property
     def raw_files(self) -> dict[str, Path]:

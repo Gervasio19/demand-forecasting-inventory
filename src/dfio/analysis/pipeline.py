@@ -8,9 +8,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from dfio.analysis.closures import closure_days_schema, detect_closure_days
+from dfio.analysis.closures import causal_closure_days, closure_days_schema, detect_closure_days
 from dfio.analysis.panel import Panel, to_panel
-from dfio.analysis.segments import build_item_segments, dormant_sensitivity, item_segments_schema
+from dfio.analysis.segments import build_item_segments, causal_classes, dormant_sensitivity, item_segments_schema
 from dfio.analysis.stockouts import flag_runs, stockout_day_rates, stockout_runs_schema, zero_runs
 from dfio.config import DataConfig, SegmentConfig
 from dfio.data.errors import DataContractError, MissingInputError
@@ -40,9 +40,9 @@ def load_sales_long(data_cfg: DataConfig, columns: list[str] | None = None) -> p
     return pd.read_parquet(path, columns=columns or LONG_COLUMNS)
 
 
-def run_segmentation(long: pd.DataFrame, cfg: SegmentConfig) -> SegmentResult:
+def run_segmentation(long: pd.DataFrame, cfg: SegmentConfig, closures: pd.DataFrame | None = None) -> SegmentResult:
     panel = to_panel(long)
-    closures = detect_closure_days(long, cfg.closure_max_ratio)
+    closures = detect_closure_days(long, cfg.closure_max_ratio) if closures is None else closures
     closed = panel.dates.isin(pd.DatetimeIndex(closures["date"]))
     runs = zero_runs(panel, closed, cfg)
     flagged = flag_runs(runs, cfg.stockout_alpha, cfg.max_stockout_days)
@@ -74,13 +74,21 @@ class SegmentReport:
     changed_weekly_without_dormant: int
     runtime_s: float
     peak_memory_mb: float | None
+    unannounced_closures: tuple[str, ...] = ()  # low days after the label day, treated as ordinary (D248)
+    units_on_closed_days: int = 0  # set to 0 for every model (D248)
 
 
 def segment(data_cfg: DataConfig, cfg: SegmentConfig) -> SegmentReport:
     """Build, validate and write closure_days, stockout_runs and item_segments."""
     start = time.perf_counter()
     long = load_sales_long(data_cfg)
-    res = run_segmentation(long, cfg)
+    closures = later = None
+    if data_cfg.labels_until is not None:
+        closures, later = causal_closure_days(long, cfg.closure_max_ratio, data_cfg.first_date + pd.Timedelta(days=data_cfg.labels_until - 1))
+    res = run_segmentation(long, cfg, closures)
+    if data_cfg.labels_until is not None:
+        for name, values in causal_classes(res.panel, res.closed, data_cfg.labels_until, cfg).items():
+            res.segments[name] = pd.Categorical(values.astype(str), categories=res.segments[name].cat.categories)
     validate_result(res, data_cfg, cfg)
 
     write_parquet(res.closures, cfg.closure_days_path)
@@ -110,6 +118,8 @@ def segment(data_cfg: DataConfig, cfg: SegmentConfig) -> SegmentReport:
         changed_weekly_without_dormant=int(changes.loc["ALL", "changed_weekly"]),
         runtime_s=time.perf_counter() - start,
         peak_memory_mb=peak_memory_mb(),
+        unannounced_closures=() if later is None else tuple(f"{r.date.date()} ({r.ratio_to_median:.1%} of the median day)" for r in later.itertuples()),
+        units_on_closed_days=0 if closures is None else int(closures["store_sales"].sum()),
     )
 
 

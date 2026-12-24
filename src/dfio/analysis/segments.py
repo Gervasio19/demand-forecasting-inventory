@@ -96,6 +96,20 @@ def build_item_segments(
     return seg[SEGMENT_COLUMNS]
 
 
+def causal_classes(panel: Panel, closed: np.ndarray, day: int, cfg: SegmentConfig) -> pd.DataFrame:
+    """ABC and both SBC classes per item from sales up to 1-based ``day`` only (D184, D243)."""
+    p = Panel(panel.items, panel.dates[:day], panel.weeks[:day], panel.sales[:, :day], panel.active[:, :day], panel.price[:, :day])
+    use = last_full_weeks_mask(p, cfg.abc_window_weeks)
+    revenue = np.nansum(p.sales[:, use] * p.price[:, use].astype(np.float64), axis=1)
+    return pd.DataFrame(
+        {
+            "abc_class": abc_classes(pd.Series(revenue, index=p.items), cfg.abc_cuts).to_numpy(),
+            "demand_class": sbc_daily(p, np.asarray(closed)[:day], cfg)["demand_class"].to_numpy(),
+            "demand_class_weekly": sbc_weekly(p, cfg)["demand_class_weekly"].to_numpy(),
+        }
+    )
+
+
 SEGMENT_COLUMNS = [
     "item_id",
     "dept_id",

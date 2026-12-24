@@ -20,7 +20,7 @@ from dfio.config import BacktestConfig, DataConfig, SegmentConfig
 from dfio.data.errors import MissingInputError
 from dfio.data.prepare import peak_memory_mb, write_parquet
 from dfio.evaluation.backtest import BacktestRun, run_backtest
-from dfio.evaluation.data import BacktestData, build_backtest_data
+from dfio.evaluation.data import BacktestData, build_backtest_data, without_closed_sales
 from dfio.evaluation.origins import OriginSchedule
 from dfio.evaluation.scoreboard import build_scoreboard, calibration_check, calibration_verdict
 from dfio.forecasting.base import ForecastSpec
@@ -89,7 +89,7 @@ def load_inputs(data_cfg: DataConfig, seg_cfg: SegmentConfig, cfg: BacktestConfi
         pd.read_parquet(seg_cfg.stockout_runs_path),
         cfg.holdout_start,
     )
-    return data, pd.read_parquet(seg_cfg.item_segments_path)
+    return without_closed_sales(data, data_cfg), pd.read_parquet(seg_cfg.item_segments_path)
 
 
 def backtest(

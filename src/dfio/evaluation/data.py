@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from dfio.analysis.panel import to_panel
-from dfio.config import SegmentConfig
+from dfio.config import DataConfig, SegmentConfig
 from dfio.evaluation.masks import base_fit_mask, causal_dormant, retro_day_flags
 from dfio.forecasting.base import DayInfo, FutureCalendar, History
 
@@ -138,6 +138,15 @@ def future_at(data: BacktestData, origin: int, horizon: int, rows: np.ndarray | 
         days=None if data.days is None else data.days[lo:hi],
         price=data.price[rows, lo:hi] if rows is not None and data.price.size else None,
     )
+
+
+def without_closed_sales(data: BacktestData, data_cfg: DataConfig) -> BacktestData:
+    """Another store: units sold on a day that counts as closed are set to 0 for every model (D248). CA_1 is not touched."""
+    if data_cfg.labels_until is None or not data.sales[:, data.closed].any():
+        return data
+    sales = data.sales.copy()
+    sales[:, data.closed] = 0
+    return data.replace_sales(sales)
 
 
 def data_until(data: BacktestData, day: int) -> BacktestData:

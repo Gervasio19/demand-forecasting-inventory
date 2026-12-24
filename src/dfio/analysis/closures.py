@@ -32,6 +32,23 @@ def detect_closure_days(long: pd.DataFrame, max_ratio: float) -> pd.DataFrame:
     return out
 
 
+def causal_closure_days(long: pd.DataFrame, max_ratio: float, last_known: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(days that count as closed, later low days that nobody could know in advance) for another store (D248).
+
+    Closures up to ``last_known`` are detected as usual, from sales up to that day. Later on only 25 December counts,
+    and only if every earlier 25 December was a detected closure.
+    """
+    totals = store_daily_totals(long).sort_values("date").reset_index(drop=True)
+    early = totals["date"] <= last_known
+    totals["ratio_to_median"] = totals["store_sales"] / totals.loc[early, "store_sales"].median()
+    low = totals["ratio_to_median"] < max_ratio
+    christmas = (totals["date"].dt.month == 12) & (totals["date"].dt.day == 25)
+    announced = bool((christmas & early).any() and low[christmas & early].all())
+    counts = (low & early) | (christmas & ~early & announced)
+    totals["store_id"] = totals["store_id"].astype(str).astype("category")
+    return tuple(totals.loc[m, CLOSURE_COLUMNS].reset_index(drop=True) for m in (counts, low & ~counts))
+
+
 def closed_mask(dates: pd.DatetimeIndex, closures: pd.DataFrame) -> "pd.Series[bool]":
     """Boolean array over ``dates``: True on closure days (single-store data)."""
     return dates.isin(pd.DatetimeIndex(closures["date"]))

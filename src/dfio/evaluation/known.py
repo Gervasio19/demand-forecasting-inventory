@@ -14,7 +14,7 @@ import pandas as pd
 
 from dfio.config import BacktestConfig, DataConfig, SegmentConfig
 from dfio.data.errors import MissingInputError
-from dfio.evaluation.data import BacktestData, day_info
+from dfio.evaluation.data import BacktestData, day_info, without_closed_sales
 from dfio.forecasting.base import DayInfo, FutureCalendar
 
 SALES_COLUMNS = ["item_id", "dept_id", "cat_id", "date", "sales", "is_active"]
@@ -70,7 +70,7 @@ def load_known_inputs(
     cats, depts = static["cat_id"].astype(str).to_numpy(), static["dept_id"].astype(str).to_numpy()
     del sold, static
 
-    ahead = pd.read_parquet(data_cfg.sales_long_path, columns=KNOWN_COLUMNS)
+    ahead = pd.read_parquet(data_cfg.known_ahead_path or data_cfg.sales_long_path, columns=KNOWN_COLUMNS)
     ahead, same_items, all_dates = _panel_order(ahead, "price")
     if not same_items.equals(items) or not all_dates[:keep].equals(dates) or known_until > len(all_dates):
         raise ValueError("the price table does not match the sales table")
@@ -86,4 +86,4 @@ def load_known_inputs(
         items=items, cat_ids=cats, dates=dates, sales=sales, active=active, price=np.ascontiguousarray(price[:, :keep]),
         closed=closed[:keep].copy(), retro={}, dept_ids=depts, days=DayInfo(closed[:keep], days.snap[:keep], days.event_name[:keep], days.event_type[:keep]),
     )  # fmt: skip
-    return data, KnownAhead(known_dates, closed, days, price), pd.read_parquet(seg_cfg.item_segments_path)
+    return without_closed_sales(data, data_cfg), KnownAhead(known_dates, closed, days, price), pd.read_parquet(seg_cfg.item_segments_path)

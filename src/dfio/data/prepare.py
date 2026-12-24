@@ -8,10 +8,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from dfio.config import REPO_ROOT, DataConfig
-from dfio.data.load import check_raw_files, load_calendar, load_sales_wide, load_sell_prices
+from dfio.data.load import SALES_ID_COLS, check_raw_files, day_columns, load_calendar, load_sales_wide, load_sell_prices
 from dfio.data.transform import build_sales_long
 from dfio.data.validate import (
     calendar_schema,
@@ -89,6 +90,7 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     prices = load_sell_prices(cfg.sell_prices_path, cfg.store_id, calendar["wm_yr_wk"].unique())
     validate_frame(prices, sell_prices_schema(cfg.store_id), "sell_prices")
 
+    write_known_ahead(wide, cfg)
     long = build_sales_long(wide, calendar, prices, cfg.n_days)
     schema = sales_long_schema(cfg)
     validate_frame(long, schema, "sales_long")
@@ -119,6 +121,23 @@ def prepare(cfg: DataConfig, write_report: bool = True) -> PrepareReport:
     if write_report:
         write_validation_report(report, cfg.validation_report_path)
     return report
+
+
+def write_known_ahead(wide: pd.DataFrame, cfg: DataConfig) -> None:
+    """Calendar and shelf prices of days 1..``known_days``, in a table that never held a sale (D171, D243)."""
+    if cfg.known_ahead_path is None:
+        return
+    from dfio.evaluation.known import KNOWN_COLUMNS
+
+    n = cfg.known_days
+    calendar = load_calendar(cfg.calendar_path, n, single_state(wide))
+    validate_frame(calendar, calendar_schema(n, cfg.first_date), "calendar")
+    prices = load_sell_prices(cfg.sell_prices_path, cfg.store_id, calendar["wm_yr_wk"].unique())
+    ids = wide[SALES_ID_COLS].reset_index(drop=True)
+    blank = pd.DataFrame(np.zeros((len(wide), n), np.int16), columns=day_columns(n))
+    table = build_sales_long(pd.concat([ids, blank], axis=1), calendar, prices, n)
+    check_active_prices(table)
+    write_parquet(table[KNOWN_COLUMNS], cfg.known_ahead_path)
 
 
 def _aggregate(long: pd.DataFrame, cfg: DataConfig) -> dict:
