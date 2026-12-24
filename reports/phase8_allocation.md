@@ -2,15 +2,20 @@
 
 **Question: when the money for stock is not enough, how should it be split over 3,049 items?**
 
-**Answer: lower the target service level of every item by the same amount.** An optimiser that weighs the cost of every single unit
-(CYC) is cheaper than this simple rule (UNI) at all four budgets, so **the registered criterion A1 passes 4/4. But it saves only
-0.4–0.8 % of total cost, below the 1 % limit set in advance, at every budget. The simple rule is good enough in practice** [H].
+**Answer: the allocation principle matters more than the optimiser.** At the 60 % budget, giving all items one common service level (UNI)
+costs **16 % less** than cutting every target by the same percentage (PROP). A unit-by-unit optimiser (CYC) adds only another **0.7 %** [H].
 
-**What does matter:**
+| Budget | Right principle: UNI against PROP | Optimiser on top: CYC against UNI |
+|---|---|---|
+| 60 % | −15.9 % | −0.7 % |
+| 70 % | −11.9 % | −0.8 % |
+| 80 % | −6.2 % | −0.5 % |
+| 90 % | −1.8 % | −0.4 % |
 
-- **Not using a bad rule.** Cutting every target by the same percentage costs 2–19 % more than UNI. Filling the best sellers first
-  (ABC-first) costs roughly two to four times as much.
-- **The size of the budget.** Going from 60 % to 70 % of the unconstrained stock saves $51k in 44 weeks. From 90 % to no limit it saves nothing measurable.
+**The registered criterion A1 passes 4/4:** CYC is cheaper than UNI at every budget. The saving is below the 1 % limit set in advance at every
+budget, so **the simple rule, UNI, is good enough in practice.**
+
+> **Phase 8 closed 2026-12-24 (D209–D214).** Reporting changes only; no new simulation, A1 unchanged.
 
 > **Read this first.** Costs, lead times and budgets are hypothetical **[H]**. The demand year is the one of Phases 6 and 7, so this is
 > **not independent confirmation**. Demand is observed (censored) sales. The intervals cover items and lead-time seeds, not another year.
@@ -27,13 +32,12 @@ Rules D193–D205 were committed before any allocation code. There was one real 
   shelf and on the road, was capped at 60, 70, 80 or 90 % of what the store would like to hold ($363k at cost).
 - **If money is short, trim everywhere, a little.** Lower the service target of all items together until the order fits. A cleverer
   calculation saves less than 1 % on top of that.
-- **Do not fill the best sellers first and give the rest what is left.** With 60 % of the money, about 1,480 of the 2,600 regular items
-  would be empty at each weekly order, and only 70 % of units would be sold instead of 94 %.
+- **Do not fill the best sellers completely before anything else gets money.** With 60 % of the money, about 1,480 of the 2,600 regular items
+  would be empty at each weekly order, and only 70 % of units would be sold instead of 94 %. A milder priority for best sellers was not tested.
 - **Do not cut every item by the same percentage either.** Items with irregular sales can give up more of their stock than steady ones.
   Ignoring that costs up to a fifth more.
-- **The last 10 % of stock earns nothing here.** Holding 90 % of the wished stock cost about the same as holding all of it, with $36k
-  less tied up. Below 80 %, costs climb quickly.
-- **If old goods lose value, hold even less.** When stock older than 91 days loses half its cost, the 80 % budget was the cheapest tested.
+- **Do not cut your stock because of this report.** In the replay, 90 % of the wished stock cost about the same as all of it. That was noticed
+  afterwards, on one year. It must first hold on new data, and then in a small trial. Below 80 %, costs climbed quickly.
 - **What this cannot tell you:** your real cost of an empty shelf, next year's demand, or how much you would save.
 
 ## 1. Registered criterion A1 (D200, D201)
@@ -85,7 +89,8 @@ Budgets are shares of **$362,676**, the average on-hand and on-order stock of th
 - **The budget was never exceeded** by an order in 36,720 budget-limited weekly orders (six methods, four budgets, 30 seeds, 51 reviews). Existing stock was never above the budget either, so the "order nothing" rule was
   not used. It would matter if the budget were cut during the year, which was not tested.
 - **PROP costs 18.9 / 13.5 / 6.6 / 1.9 % more than UNI; ABC-first costs 201 / 285 / 169 / 94 % more.** Both are clear at every budget (intervals far from 0). ABC-first
-  is the strict version: class B gets nothing before every A item has its full target.
+  fails **in the extreme form tested here**: class B gets nothing before every A item has its full target. **This does not show that ABC
+  prioritisation is wrong in general.** A milder form, such as a somewhat higher service level for class A, was not tested.
 - **At a 50 % write-off CYC saves more** (−$965 to −$1,712, or 0.8–1.1 %), although the optimiser ignores write-off. Report-only; it does not change the practical verdict.
 
 ![cost by budget](figures/phase8_01_cost.png)
@@ -124,8 +129,8 @@ The shadow price is the weekly saving the formula expects from one more dollar o
   One known reason is the formula: it overstates the value of most units by 0–33 % (D193). Other possible reasons, such as forecasts with too much weight on high demand, were not separated.
 - **So use it to compare weeks or budgets, not as an amount of money.** The split hardly suffers, because an error shared by all items cancels out.
 - **Money is tightest in August, not December.** With a fixed budget the shadow price at 60 % peaks at 11 cents in early August and is lowest, 5 cents, in mid-December.
-- **The last 10 % of stock does not pay (post-hoc).** No limit against 90 %: **+$393 (−439 to +1,206)** without write-off, a tie; **+$10,700 (+9,369 to +11,941)** at 50 %.
-  With 50 % write-off, 80 % beats 90 % by $3,626 (1,816 to 5,348). This echoes Phases 6 and 7: NV holds too much when old stock loses value.
+- **Hypothesis for Phase 10, not a recommendation (post-hoc, D210): a somewhat smaller budget costs nothing.** No limit against 90 %: **+$393 (−439 to +1,206)** without write-off, a tie; **+$10,700 (+9,369 to +11,941)** at 50 %.
+  With 50 % write-off, 80 % is the cheapest level tested and beats 90 % by $3,626 (1,816 to 5,348). This echoes Phases 6 and 7: NV holds too much when old stock loses value.
 
 ![shadow price and stock](figures/phase8_04_shift.png)
 
@@ -192,10 +197,19 @@ The lesson: with this cost, a solver must be able to buy several units at once.
 
 - Offer a **budget slider that moves one common service level** (UNI). It can be explained in one sentence and recomputed at once.
 - Show the resulting τ, the fill rate per category and the cost next to it. Show the shadow price at most as low / medium / high, not in dollars.
-- Offer 90 % as a comparison next to no limit, and state that this is one year and hypothetical costs.
-- Do not offer ABC-first. CYC can stay in the reports.
+- Do not suggest a budget level. The 90 % and 80 % observations are untested hypotheses (D210).
+- Do not offer ABC-first in the strict form tested. CYC can stay in the reports.
 
-## 8. Checks, deviations and reproduction
+## 8. Review answers (D212–D214)
+
+1. **Why recommend UNI although A1 passes?** The interval asks whether the difference is non-zero. The 1 % rule asks whether it is worth acting on.
+2. **Why is UNI close to optimal?** Price cancels, so one τ is optimal for all items: exactly with the old cost formula, nearly with the new one. Different margins, write-off per
+   category, line costs or shelf limits would break this.
+3. **Why is the split good although the shadow price is too high?** The split needs only the right ranking of the units. An inflation that is roughly common to all items is absorbed by the multiplier.
+4. **Why does ABC-first fail so badly?** The last unit of an A item is almost never needed, while the first unit of a C item often sells.
+5. **Should the store cut 10 % of its stock?** Not yet. Test it on unseen data first, then pilot it on a small group of items.
+
+## 9. Checks, deviations and reproduction
 
 **Regression gates, all exact (D203):** S of the aware NV on 155,225 item-reviews; coverage of 14 / 17 / 21 days against Phase 7 (72 cells) and of 7 / 14 days against Phase 6 (36 cells);
 197,825 seven-day quantiles against Phase 5; all 11 item quantities of unconstrained UNI against Phase 7 for 3,049 items and 30 seeds. 840 simulations with 932 million item-days passed the

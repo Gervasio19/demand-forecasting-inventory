@@ -4,9 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 8 complete, awaiting review ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 8 ✅ ([report](reports/phase8_allocation.md)): the registered criterion passes 4/4, but the gain is too small to matter in practice. Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
-> **Budget [H]:** if money for stock is short, lowering one common service level for all items is good enough. A unit-by-unit optimiser saves only **0.4–0.8 %** more. Filling the best sellers first costs two to four times as much, and the last 10 % of stock saves nothing measurable (post-hoc).
+> **Budget [H]: the allocation principle matters more than the optimiser.** With 60 % of the wanted stock budget, one common service level for all items costs **16 % less** than cutting every target by the same percentage. A unit-by-unit optimiser adds only **0.7 %**, so the simple rule is good enough.
 >
 > **Stress test [H]:** with random late deliveries, the cost-based target costs **$25.6k less** than the uniform 95 % target if neither plans for lateness (the registered test), but only **$12.2k less** if both do (normal demand, old stock keeps its value). **If stock older than 91 days loses half its cost and both plan for lateness, the result reverses:** the 95 % target is $13.0k cheaper. The directions are the same with ±30 % demand shocks. A reorder point costs less than the cost-based target in every case tested. Same demand year as Phase 6: a stress test, not independent confirmation.
 >
@@ -108,9 +108,12 @@ Lead times, shocks and costs are hypothetical **[H]**; the demand year is the on
 Costs, lead times and budgets are hypothetical **[H]**; the demand year is the one of Phases 6 and 7. The budget covers stock on hand and on order, at 60–90 % of what the
 cost-based target would hold ($363k).
 
+- **The principle matters more than the optimiser.** At the 60 % budget one common service level costs 16 % less than cutting every target by the same percentage; the optimiser
+  adds 0.7 %.
 - **One common service level is good enough.** The optimiser beats it at 4 of 4 budgets (registered test), by $284–1,159 in 44 weeks. That is 0.4–0.8 % of cost, below the 1 % limit set in advance.
-- **Bad rules are expensive:** cutting every target by the same percentage costs 2–19 % more, and filling class A first 94–285 % more.
-- **The last 10 % of stock saves nothing measurable** (post-hoc): a 90 % budget costs the same as no limit with $36k less stock, and $10.7k less if stock older than 91 days loses half its cost.
+- **Filling class A completely before anything else costs 94–285 % more** than one common level. Only this extreme form was tested; it does not show that ABC prioritisation is wrong in general.
+- **Hypothesis for Phase 10, not a recommendation (post-hoc):** a 90 % budget ties with no limit if stock keeps its value, and 80 % is the cheapest level tested if stock older
+  than 91 days loses half its cost.
 - **The formula's value of an extra dollar is too high** compared with the simulation, so it ranks weeks and budgets but is not an amount to expect.
 
 ## Use of the holdout
@@ -221,7 +224,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 5 | ML forecasting (LightGBM, quantiles) | ✅ |
 | 6 | Inventory policy design | ✅ |
 | 7 | Business simulation | ✅ |
-| 8 | Budget-constrained multi-product allocation | awaiting review |
+| 8 | Budget-constrained multi-product allocation | ✅ |
 | 9 | Decision-support app | ⏳ |
 | 10 | Documentation & final audit | ⏳ |
 
