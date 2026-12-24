@@ -129,7 +129,7 @@ The shadow price is the weekly saving the formula expects from one more dollar o
   One known reason is the formula: it overstates the value of most units by 0–33 % (D193). Other possible reasons, such as forecasts with too much weight on high demand, were not separated.
 - **So use it to compare weeks or budgets, not as an amount of money.** The split hardly suffers, because an error shared by all items cancels out.
 - **Money is tightest in August, not December.** With a fixed budget the shadow price at 60 % peaks at 11 cents in early August and is lowest, 5 cents, in mid-December.
-- **Hypothesis for Phase 10, not a recommendation (post-hoc, D210): a somewhat smaller budget costs nothing.** No limit against 90 %: **+$393 (−439 to +1,206)** without write-off, a tie; **+$10,700 (+9,369 to +11,941)** at 50 %.
+- **Hypothesis for Phase 10, not a recommendation (post-hoc, D210): a somewhat smaller budget costs nothing.** Figures of CYC; UNI gives the same picture (D247). No limit against 90 %: **+$393 (−439 to +1,206)** without write-off, a tie; **+$10,700 (+9,369 to +11,941)** at 50 %.
   With 50 % write-off, 80 % is the cheapest level tested and beats 90 % by $3,626 (1,816 to 5,348). This echoes Phases 6 and 7: NV holds too much when old stock loses value.
 
 ![shadow price and stock](figures/phase8_04_shift.png)

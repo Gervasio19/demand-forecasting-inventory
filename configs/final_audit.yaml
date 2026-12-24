@@ -1,0 +1,31 @@
+# Phase 10 - constants of the final audit, registered before any run (docs/phase10_registration.md, D239-D250).
+# Do not edit after the registration commit.
+
+registration: docs/phase10_registration.md
+labels_until: d_1549            # causal ABC and demand classes
+
+pair: [lgbm, ses]               # A minus B
+accuracy_window: 14d
+bootstrap: {resamples: 1000, seed: 20261223, confidence: 0.95}
+
+holdout:                        # H1
+  end: d_1941
+  rehearsal_end: d_1913         # same code, reviews 28 days earlier
+  reviews_before_end: [28, 21, 14]
+  models: [ses, ma28_dow, lgbm]
+  simulation:
+    first_review_before_end: 84 # d_1857
+    warmup_weeks: 9             # first eight reviews are warm-up; KPI days d_1921-d_1941
+    lead_time: 7
+  lock: reports/phase10_holdout_lock.json
+
+external:                       # T1, T2, S1-S7
+  store: TX_1
+  models: [ses, ma28_dow, lgbm]
+  drivers: [ses, lgbm]
+  methods: [UNI, PROP, CYC]     # CYC is shown, never decides
+  allocation_method: UNI
+  planner: aware
+  practical_threshold: 0.01     # D201, wording only
+  equivalence_margin: 0.02      # S6
+  s7_level: 80
