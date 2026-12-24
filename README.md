@@ -4,7 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 6 ✅ complete ([report](reports/phase6_policy.md)): the cost-based target passes P1 and fails P2 (5 of 6 cost scenarios). Next: Phase 7.
+> **Status:** Phase 7 results are in and await review ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+>
+> **Stress test [H]:** with random late deliveries and ±30 % demand shocks, the cost-based target still costs less than the uniform 95 % target, and a reorder point costs less again. **This holds when old stock keeps its value.** If stock older than 91 days loses half its cost and the planner allows for late deliveries, the 95 % target is $11–13k cheaper than the cost-based one. Same demand year as Phase 6: a stress test, not independent confirmation.
 >
 > **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k). **It reverses if old stock loses value:** the break-even is a loss of about 17 % of cost on stock older than 91 days (10 % for FOODS; post-hoc). It also fails with half the margin, and ties up $223k of stock at cost instead of $153k.
 >
@@ -81,6 +83,16 @@ All costs are hypothetical **[H]**.
 - **Stock dormant items, but lightly:** a lower target for them is cheaper than the full target and than ordering nothing.
 - **No gain from the one smoothing variant tested** (changes capped at 20 % a week), nor from a 98 % fill-rate target for lumpy items.
 
+## Key findings, Phase 7 ([details](reports/phase7_simulation.md))
+
+Lead times, shocks and costs are hypothetical **[H]**; the demand year is the one of Phase 6.
+
+- **Late deliveries cost more than a four-week demand jump of 30 %:** about 4 times as much under the 95 % target, 3 times under the other policies.
+- **Planning for late deliveries pays for every policy if stock keeps its value,** at the price of $18–34k more stock. At a 50 % write-off it clearly pays
+  only for the 95 % target.
+- **Late deliveries make stock on hand look smaller, not the money tied up:** stock on hand plus in transit stays the same.
+- **Demand over 17 and 21 days is covered almost as well as over 14** (98.9–99.0 % at a 99.2 % target), except for the best sellers at 21 days.
+
 ## Project structure
 
 ```
@@ -140,6 +152,8 @@ python -m dfio simulate --figures-only  # regenerate reports/figures/phase4_*.pn
 python -m dfio optimize            # Phase 6: cost-based targets and reorder points (needs the Phase 5 model cache) -> data/processed/phase6/policy/ (~3 min)
 python -m dfio simulate --policy-config  # Phase 6: simulate and cost every policy -> data/processed/phase6/simulation/ (~35 s)
 
+python -m dfio stress              # Phase 7: random lead times and demand shocks, 852 simulations -> data/processed/phase7/ (~8-16 min; --jobs 2 with little memory)
+
 # 6. Re-run the EDA notebook (writes reports/figures/phase2_*.png)
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False notebooks/02_eda.ipynb
 ```
@@ -174,9 +188,9 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 2 | EDA & demand segmentation | ✅ |
 | 3 | Evaluation harness + baselines | ✅ |
 | 4 | Thin end-to-end vertical slice | ✅ |
-| 5 | ML forecasting (LightGBM, quantiles) | ⏳ |
-| 6 | Inventory policy design | ⏳ |
-| 7 | Business simulation | ⏳ |
+| 5 | ML forecasting (LightGBM, quantiles) | ✅ |
+| 6 | Inventory policy design | ✅ |
+| 7 | Business simulation | 🔎 awaiting review |
 | 8 | Budget-constrained multi-product allocation | ⏳ |
 | 9 | Decision-support app | ⏳ |
 | 10 | Documentation & final audit | ⏳ |

@@ -351,3 +351,31 @@ dormant items; `SM` smoothed targets.
 Cost quantities, free of any cost parameter: `on_hand_value_days` (Σ end-of-day stock × price), `lost_value` (Σ lost units × price),
 `order_lines`, `aged_value` (value of units still on hand 91 days after receipt, first in first out, counted once). Slices: `dormant`,
 `dormant_outcome` (`restart` / `no_sale` within 14 days), `fill_rate_group` (`targeted` / `other`), and the Phase 2 segments.
+
+## 9. Phase 7 outputs (`data/processed/phase7/`, not committed)
+
+Stress test (D157–D176), written by `python -m dfio stress`. **All scenario values and costs are hypothetical [H]** (`configs/stress.yaml`,
+`configs/costs.yaml`). Amounts are USD over the KPI window (308 days) per simulation, averaged over the lead-time seeds.
+
+Common keys: `design` = `random` (one lead time per delivery, 30 seeds), `fixed` (always 7 days) or `department` (one draw per department);
+`scenario` = `base` / `up` / `down`; `planner` = `unaware` / `aware`; `policy` = `U95`, `NV`, `RSS`, `RSS+WO50` (selected after seeing Phase 6).
+
+| Table | Keys | Values |
+|---|---|---|
+| `criteria` | `criterion` (R1, R2), `scenario` | `difference` = cost of `policy_a` − `policy_b`, `ci_low`, `ci_high`, `passed` (interval entirely below 0) |
+| `comparisons` | common keys, `policy_a`, `policy_b`, `write_off_share` | `cost_a`, `cost_b`, `difference`, two-way bootstrap interval, `relative`, `seeds_below_zero` of `n_seeds` |
+| `aware_unaware` | `scenario`, `policy`, `write_off_share` | aware − unaware: `extra_on_hand_cost` with interval, `extra_transit_cost`, `difference` in total cost with interval; fill rate, CSL and cost of both planners |
+| `summary` | common keys, `slice_dim`, `slice_value` | KPIs below. Slices: `all`, category, ABC, weekly class, and `dormant` (state at the review that governs the week) |
+| `runs` | common keys, `seed` | the same KPIs for every single simulation |
+| `worst` | common keys, `write_off_share`, `ranking` (`own`: the 3 most expensive seeds of the policy; `common`: one set per scenario) | `seeds`, `mean_cost`, `worst_cost`, `worst_fill_rate`, `worst_csl` |
+| `coverage` | `scenario`, `window` (14d, 17d, 21d), `tau`, `slice_dim`, `slice_value` | `n_reviews` (windows that end by d_1913), `n`, `coverage`, `exceedance_ratio` = (1 − coverage) / (1 − τ) |
+| `weekly` | common keys, `week` (Monday) | store totals: `demand`, `lost`, `on_hand_cost`, `transit_cost` |
+| `scenario_demand` | `scenario` | units in the shock window and in all simulated days |
+| `targets` | `scenario`, `planner`, `item_id`, `review` | `dormant_at_review`, `target_<policy>` = S, `reorder_<policy>` = s |
+| `lead_times` | `seed` | lead time of the order placed after each review day |
+| `items/design=…_scenario=…_planner=….parquet` | `seed`, `policy`, `item_id` | the quantities behind every KPI |
+
+KPIs: `fill_rate`; `csl` = share of item-weeks (Monday to Sunday) without a lost unit; `on_hand_cost` = average end-of-day stock at unit cost;
+`transit_cost` = average stock ordered but not received, at unit cost, **never charged holding**; `turnover` = cost of goods sold / average stock
+on hand, per year; `holding`, `stockout`, `ordering`; `write_off_50` = loss at a 50 % write-off of stock older than 91 days; `total_0` and
+`total_50` = total cost without and with it.

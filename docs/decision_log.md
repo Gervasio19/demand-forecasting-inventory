@@ -286,3 +286,14 @@ Phase 7, implementation details — 2026-12-24. Recorded **before the real Phase
 | ID | Decision | Rationale |
 |---|---|---|
 | D176 | **Details the design left open.** Department draws use `default_rng([20261223, k, 1])`, one row per department in alphabetical order. The 28 shock days are drawn in one call over items (alphabetical) and days. Units in transit are also checked against orders × days travelled in every run. The real run uses 2 worker processes instead of 3 because the machine is short of memory; results do not depend on it | Written down so that the run can be repeated exactly |
+
+Phase 7 results — 2026-12-24. Recorded after the only real run; no rule was changed and no bug had to be fixed after it.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D177 | **R1 PASS 3/3** (NV − U95): base −$25,566 (−29,548 to −21,847), +30 % −$28,801 (−32,705 to −25,016), −30 % −$25,506 (−29,443 to −21,681). **R2 PASS 3/3** (RSS − NV): −$3,229 (−3,717 to −2,718), −$2,904 (−3,372 to −2,423), −$3,191 (−3,682 to −2,677) | Reported as registered (D165). Costs are [H]; same demand year as Phase 6 |
+| D178 | **One expectation of D168 was wrong.** With write-off at 50 % NV still loses to U95 with a fixed lead time (+$14.2k) and with an aware planner (+$11.0k to +$13.0k), but **beats it by $4.3–6.6k when the planner is unaware**. The unaware intervals nearly touch 0 for base and −30 %. The wider gap suggested for −30 % demand did not appear either | An unprepared U95 loses more to late deliveries than it saves on write-off. Always state the planner next to the NV–U95 comparison |
+| D179 | **Aware planning (report-only).** Write-off 0 %: cheaper for every policy (U95 −$16.2k to −$18.0k, NV −$3.3k to −$4.5k) for $18k to $34k more stock on hand. Write-off 50 %: clearly cheaper only for U95; NV costs $2.6–3.7k more | The value of planning for late deliveries depends on whether stock keeps its value |
+| D180 | **Stock on hand falls with late deliveries, stock on hand plus in transit does not** (NV $290.1k with a fixed and $290.3k with a random lead time). Phase 8 must budget the sum | Confirms the reason for D172 |
+| D181 | **17 and 21-day coverage at 0.992 is 98.98 % and 98.92 % overall.** Class A at 21 days misses 2.06 times the nominal rate, over the factor of two of D139. Nothing is recalibrated | Report-only (D162) |
+| D182 | **RSS+WO50 is the cheapest of the four in every scenario, planner and write-off rate tested.** It stays a candidate, not a confirmed choice | Selected after Phase 6 on the same demand (D156) |
