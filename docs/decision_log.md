@@ -311,3 +311,9 @@ Phase 7 review and closure — 2026-12-24. Reporting only: no new simulation, R1
 | D189 | **Review answer 5: the write-off rate per category is a planner input in the app.** Reports keep the uniform 0 % and 50 % | The rate can reverse the ranking and only the planner knows it; uniform rates keep reports comparable |
 
 Phase 7 closure — 2026-12-24.
+
+Phase 8, step 0: label robustness check — 2026-12-24. Report-only; registered outcomes stay as they are. Run before the design of Phase 8.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D190 | **Causal ABC labels (52 full weeks up to d_1549) change no decision.** 820 of 3,049 items change class. D119 still selects the hurdle head, also with labels up to d_1465, before the first rehearsal origin. D66, C2a and D104 keep every outcome; D61 flips 3 of 54 class cells but not its conclusion. **C4 would be 15/15 instead of the registered FAIL (14/15):** daily RMSSE on class C 0.6966 against 0.6978 for `ma28_dow`. That is a tie (post-hoc item bootstrap −0.003 to +0.001). **C4 stays FAIL.** Report: `reports/phase8_label_check.md` | The registered class C, defined with revenue from the test period, collected items about to fade, on which `lgbm` forecasts too high. Relabelling a registered result afterwards would be selection |

@@ -106,7 +106,8 @@ Lead times, shocks and costs are hypothetical **[H]**; the demand year is the on
 The holdout is the last 28 days of sales (d_1914–d_1941). **No forecast or policy was fitted or selected on holdout sales.** It is not
 fully unseen, though: the Phase 2 analysis and the item labels made there (ABC by revenue, demand class) used the full history, and
 the ABC labels are part of some pass/fail checks, among them C2a and C4 of Phase 5. The
-[full list](reports/phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule) is in the Phase 7 report. From now on, any label
+[full list](reports/phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule) is in the Phase 7 report. With labels that only look back, no decision changes; C4 would be a narrow pass instead of the
+registered fail ([check](reports/phase8_label_check.md)). From now on, any label
 used for a decision must be built only from data available at that time. The holdout is used once, in Phase 10.
 
 ## Project structure

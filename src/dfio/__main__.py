@@ -19,6 +19,7 @@ COMMANDS = {
     "evaluate-ml": "Phase 5 - pre-registered criteria, diagnostics, importance and figures from saved results",
     "optimize": "Phase 6 - cost-based order-up-to levels, reorder points, tail coverage and EOQ reference",
     "stress": "Phase 7 - the Phase 6 policies under random lead times and demand shocks",
+    "check-labels": "Phase 8, step 0 - repeat the checks that used full-history ABC labels with causal labels (report-only)",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -31,10 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
+        if name == "check-labels":
+            p.add_argument("--output-dir", default=None, help="default: data/processed/phase8/label_check")
         if name == "stress":
             p.add_argument("--stress-config", default=None, help="scenarios (default: configs/stress.yaml)")
             p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
@@ -296,6 +299,39 @@ def run_stress_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_check_labels_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import REPO_ROOT, load_backtest_config, load_data_config, load_lgbm_config, load_segment_config
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.evaluation.known import load_known_inputs
+    from dfio.evaluation.label_check import LabelCheckError, check_labels
+
+    bt, seg_cfg = load_backtest_config(), load_segment_config(args.segment_config)
+    root = REPO_ROOT / "data" / "processed"
+    phase3, phase5 = root / "backtest", root / "phase5" / "backtest"
+    out = Path(args.output_dir).resolve() if args.output_dir else root / "phase8" / "label_check"
+    try:
+        # sales of the holdout are never read
+        data, _, segments = load_known_inputs(load_data_config(args.config), seg_cfg, bt, bt.holdout_start - 1)
+        report = check_labels(
+            data, segments, bt, seg_cfg, load_lgbm_config(), bt.first_origin,
+            {"ses": phase3, "ma28_dow": phase3, "tsb": phase3, "lgbm": phase5}, REPO_ROOT / "reports" / "phase5_head_selection.json", out,
+            log=lambda m: print(m, flush=True),
+        )  # fmt: skip
+    except (MissingInputError, DataContractError, FileNotFoundError, LabelCheckError, ValueError) as err:
+        print(f"check-labels: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(f"\nitems by class (rows: full history, columns: causal):\n{report.moves.to_string()}")
+    counts = report.checks.groupby("rule", sort=False).agg(checks=("old_pass", "size"), old_pass=("old_pass", "sum"), new_pass=("new_pass", "sum"))
+    print(f"\n{counts.to_string()}\n\nchecks that change: {len(report.changed)}")
+    if len(report.changed):
+        print(report.changed.round(4).to_string(index=False))
+    print(f"wrote {report.out_dir}")
+    if any(s["selected"] != report.selections["old"]["selected"] for s in report.selections.values()):
+        print("STOP: causal labels would have selected the other head (D119)", file=sys.stderr)
+        return 2
+    return 0
+
+
 def run_tune_cmd(args: argparse.Namespace) -> int:
     import yaml
 
@@ -412,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_optimize_cmd(args)
     if args.command == "stress":
         return run_stress_cmd(args)
+    if args.command == "check-labels":
+        return run_check_labels_cmd(args)
     if args.command == "tune-lgbm":
         return run_tune_cmd(args)
     if args.command == "evaluate-ml":

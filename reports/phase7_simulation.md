@@ -339,7 +339,7 @@ history. Both include the holdout. No forecast or policy was fitted or selected 
   The lumpy items of FR98 in Phase 6 have their own causal label (D131).
 - **SBC labels** are in no pass/fail rule. They and ABC appear in the segment tables of Phases 3 to 7.
 - **Softer influence:** the Phase 2 findings that guided features and baselines came from the full history as well.
-- **Not measured:** the checks above were not recomputed with causal labels, so it is unknown whether any outcome would change.
+- **Measured later (D190, [label check](phase8_label_check.md)):** with causal labels only C4 would change, from FAIL to a narrow pass. The registered result stands.
 - **Rule from now on (D184):** any label used for a decision must be causal, built only from data available at that time.
 
 ## 9. Implications for Phase 8

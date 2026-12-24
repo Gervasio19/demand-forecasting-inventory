@@ -30,7 +30,8 @@ beats `lgbm` there. The other 14 checks pass, including 13 of 13 origins on all 
 **Labels that include holdout weeks (added 2026-12-24, D184).** ABC classes come from revenue over the last 52 full weeks of the whole table, so
 they include holdout sales. They define **12 of the 16 cells of C2a** and **9 of the 15 checks of C4**, including the failed one. They also define 12 of the 24
 cells of the rehearsal stop rule (D104), and so 12 of the 20 cells in condition 2 of the head selection (D119). In the rehearsal every ABC cell was within 2 pp
-of its target against a limit of 5 pp (D114). C1, C2b and C3 do not use them. The checks were not recomputed with causal labels.
+of its target against a limit of 5 pp (D114). C1, C2b and C3 do not use them. *Update, D190:* recomputed with causal labels, C2a is unchanged and
+**C4 would be a narrow 15/15** instead of the registered FAIL ([label check](phase8_label_check.md)). The registered result stands.
 Full list: [Phase 7 report](phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule).
 
 ## 2. Accuracy (scenario A, all items)
