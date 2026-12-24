@@ -521,3 +521,91 @@ def load_policy_config(path: Path | str | None = None, root: Path | str | None =
         coverage_flagged=tuple(float(t) for t in tail["flagged"]),
         max_exceedance_ratio=float(tail["max_exceedance_ratio"]),
     )
+
+
+DEFAULT_STRESS_CONFIG: Path = REPO_ROOT / "configs" / "stress.yaml"
+
+
+@dataclass(frozen=True)
+class StressConfig:
+    """Phase 7 scenarios (D157-D175). All scenario values are [H]."""
+
+    output_dir: Path
+    driver: str
+    policies: tuple[str, ...]
+    planners: tuple[str, ...]
+    lead_days: tuple[int, ...]
+    lead_probs: tuple[float, ...]
+    n_seeds: int
+    lead_seed: int
+    department_sensitivity: bool
+    shock_first: int  # 1-based M5 day numbers, inclusive
+    shock_last: int
+    shock_share: float
+    shock_seed: int
+    scenarios: dict[str, int]  # name -> sign of the shock
+    windows: tuple[int, ...]
+    known_until: int  # last day whose calendar and prices may be read
+    write_off_shares: tuple[float, ...]
+    criteria: dict[str, tuple[str, str]]  # name -> (A, B): cost of A minus cost of B
+    resamples: int
+    seed: int
+    confidence: float
+    worst_share: float
+    coverage_levels: tuple[float, ...]
+    n_jobs: int
+
+    def __post_init__(self) -> None:
+        if len(self.lead_days) != len(self.lead_probs) or abs(sum(self.lead_probs) - 1) > 1e-9 or min(self.lead_probs) < 0:
+            raise ValueError("lead-time probabilities must be non-negative, one per lead time, and add up to 1")
+        if list(self.lead_days) != sorted(set(self.lead_days)) or self.lead_days[0] < 1:
+            raise ValueError("lead times must be positive and increasing")
+        if len(self.windows) != len(self.lead_days):
+            raise ValueError("every lead time needs its demand window")
+        if self.shock_last < self.shock_first or not 0 <= self.shock_share <= 1:
+            raise ValueError("invalid demand shock")
+        if not set(self.scenarios.values()) <= {-1, 0, 1} or list(self.scenarios.values()).count(0) != 1:
+            raise ValueError("scenarios need signs in {-1, 0, 1} and exactly one without a shock")
+        if not {p for pair in self.criteria.values() for p in pair} <= set(self.policies):
+            raise ValueError("a criterion names an unknown policy")
+
+    @property
+    def base_scenario(self) -> str:
+        return next(name for name, sign in self.scenarios.items() if sign == 0)
+
+    @property
+    def n_worst(self) -> int:
+        return max(1, round(self.worst_share * self.n_seeds))
+
+
+def load_stress_config(path: Path | str | None = None, root: Path | str | None = None) -> StressConfig:
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with Path(path or DEFAULT_STRESS_CONFIG).open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    lead, dem, bs = raw["lead_time"], raw["demand"], raw["bootstrap"]
+    return StressConfig(
+        output_dir=root / raw["outputs"]["dir"],
+        driver=str(raw["driver"]),
+        policies=tuple(raw["policies"]),
+        planners=tuple(raw["planners"]),
+        lead_days=tuple(int(x) for x in lead["days"]),
+        lead_probs=tuple(float(x) for x in lead["probabilities"]),
+        n_seeds=int(lead["seeds"]),
+        lead_seed=int(lead["base_seed"]),
+        department_sensitivity=bool(lead["department_sensitivity"]),
+        shock_first=parse_day(dem["first_day"]),
+        shock_last=parse_day(dem["last_day"]),
+        shock_share=float(dem["share"]),
+        shock_seed=int(dem["seed"]),
+        scenarios={str(k): int(v) for k, v in dem["scenarios"].items()},
+        windows=tuple(int(w) for w in raw["forecast"]["windows"]),
+        known_until=parse_day(raw["forecast"]["known_until"]),
+        write_off_shares=tuple(float(w) for w in raw["write_off_shares"]),
+        criteria={str(k): (str(v[0]), str(v[1])) for k, v in raw["criteria"].items()},
+        resamples=int(bs["resamples"]),
+        seed=int(bs["seed"]),
+        confidence=float(bs["confidence"]),
+        worst_share=float(raw["worst_share"]),
+        coverage_levels=tuple(float(t) for t in raw["coverage_levels"]),
+        n_jobs=int(raw["n_jobs"]),
+    )
