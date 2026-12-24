@@ -1,0 +1,2 @@
+# the demo data must stay byte-identical on every system
+app/demo_data/** -text

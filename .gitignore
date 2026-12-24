@@ -8,6 +8,8 @@ data/processed/*
 *.csv
 *.parquet
 *.zip
+# the synthetic demo of the app is the only data in git (D227)
+!app/demo_data/**/*.parquet
 
 # ---- Generated artifacts (forecasts, simulation results, models) ----
 artifacts/*
