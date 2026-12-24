@@ -21,6 +21,7 @@ COMMANDS = {
     "stress": "Phase 7 - the Phase 6 policies under random lead times and demand shocks",
     "check-labels": "Phase 8, step 0 - repeat the checks that used full-history ABC labels with causal labels (report-only)",
     "check-loss": "Phase 8 - synthetic check of the per-cycle loss formula (no real data)",
+    "allocate": "Phase 8 - split a stock budget over all items: six methods, simulated and costed",
     "simulate": "Phase 4 - weekly forecasts -> (R, S) policy -> daily lost-sales simulation and KPIs",
 }
 
@@ -33,9 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
     for name, help_text in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels"):
+        if name in ("prepare", "segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels", "allocate"):
             p.add_argument("--config", default=None, help="data config YAML (default: configs/data.yaml)")
-        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels"):
+        if name in ("segment", "backtest", "simulate", "tune-lgbm", "evaluate-ml", "optimize", "stress", "check-labels", "allocate"):
             p.add_argument("--segment-config", default=None, help="Phase 2 config (default: configs/segment.yaml)")
         if name == "check-labels":
             p.add_argument("--output-dir", default=None, help="default: data/processed/phase8/label_check")
@@ -43,12 +44,17 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--stress-config", default=None, help="scenarios (default: configs/stress.yaml)")
             p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
             p.add_argument("--figures-only", action="store_true", help="only regenerate reports/figures/phase7_*.png from the saved tables")
-        if name in ("optimize", "stress"):
+        if name == "allocate":
+            p.add_argument("--allocation-config", default=None, help="budgets and methods (default: configs/allocation.yaml)")
+            p.add_argument("--stress-config", default=None, help="lead times and bootstrap (default: configs/stress.yaml)")
+            p.add_argument("--output-dir", default=None, help="write here instead of the directory in the config")
+            p.add_argument("--figures-only", action="store_true", help="only regenerate reports/figures/phase8_*.png from the saved tables")
+        if name in ("optimize", "stress", "allocate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
             p.add_argument("--simulation-config", default=None, help="Phase 4 config (default: configs/simulation.yaml)")
             p.add_argument("--policy-config", default=None, help="Phase 6 policies (default: configs/policy.yaml)")
             p.add_argument("--jobs", type=int, default=None, help="worker processes; results do not depend on it (default: the config)")
-        if name in ("optimize", "simulate", "stress"):
+        if name in ("optimize", "simulate", "stress", "allocate"):
             p.add_argument("--cost-config", default=None, help="hypothetical costs (default: configs/costs.yaml)")
         if name in ("backtest", "simulate"):
             p.add_argument("--backtest-config", default=None, help="Phase 3 config (default: configs/backtest.yaml)")
@@ -333,6 +339,46 @@ def run_check_labels_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_allocate_cmd(args: argparse.Namespace) -> int:
+    from dfio.config import (
+        REPO_ROOT, load_allocation_config, load_backtest_config, load_cost_config, load_data_config, load_policy_config, load_segment_config,
+        load_simulation_config, load_stress_config,
+    )  # fmt: skip
+    from dfio.data.errors import DataContractError, MissingInputError
+    from dfio.forecasting.base import ForecastContractError, LeakageError
+    from dfio.forecasting.frozen import FrozenModelError
+    from dfio.simulation.allocation_loop import BudgetError
+    from dfio.simulation.allocation_plots import write_allocation_figures
+    from dfio.simulation.allocation_run import allocation_command, format_allocation_summary
+    from dfio.simulation.costing import CostReconciliationError
+    from dfio.simulation.engine import SimulationInvariantError
+    from dfio.simulation.policy_pipeline import RegressionError
+
+    cfg = _with_dir(load_allocation_config(args.allocation_config), args.output_dir)
+    if args.jobs:
+        cfg = dataclasses.replace(cfg, n_jobs=args.jobs)
+    try:
+        if args.figures_only:
+            if not (cfg.output_dir / "criteria.parquet").is_file():
+                raise MissingInputError(f"no tables in {cfg.output_dir}; run without --figures-only first")
+            for path in write_allocation_figures(cfg.output_dir, REPO_ROOT / "reports" / "figures"):
+                print(f"wrote {path}")
+            return 0
+        report = allocation_command(
+            load_data_config(args.config), load_segment_config(args.segment_config), load_backtest_config(args.backtest_config),
+            load_simulation_config(args.simulation_config), load_cost_config(args.cost_config), load_policy_config(args.policy_config),
+            load_stress_config(args.stress_config), cfg, REPO_ROOT / "data" / "processed" / "phase5" / "backtest", log=lambda m: print(m, flush=True),
+        )  # fmt: skip
+    except (
+        MissingInputError, DataContractError, ForecastContractError, LeakageError, FrozenModelError, SimulationInvariantError,
+        CostReconciliationError, RegressionError, BudgetError, RuntimeError, ValueError,
+    ) as err:  # fmt: skip
+        print(f"allocate: FAILED - {type(err).__name__}\n{err}", file=sys.stderr)
+        return 1
+    print(format_allocation_summary(report))
+    return 0
+
+
 def run_check_loss_cmd() -> int:
     from dfio.inventory.loss_check import check_loss
 
@@ -459,6 +505,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_stress_cmd(args)
     if args.command == "check-labels":
         return run_check_labels_cmd(args)
+    if args.command == "allocate":
+        return run_allocate_cmd(args)
     if args.command == "check-loss":
         return run_check_loss_cmd()
     if args.command == "tune-lgbm":

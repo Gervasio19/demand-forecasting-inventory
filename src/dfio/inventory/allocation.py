@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -48,15 +49,15 @@ class Steps:
     def n_items(self) -> int:
         return len(self.offset) - 1
 
-    @property
+    @cached_property
     def top(self) -> np.ndarray:
         return np.diff(self.offset)
 
-    @property
+    @cached_property
     def item(self) -> np.ndarray:
         return np.repeat(np.arange(self.n_items), self.top)
 
-    @property
+    @cached_property
     def unit(self) -> np.ndarray:
         return np.arange(self.offset[-1]) - self.offset[self.item]
 
@@ -154,7 +155,7 @@ def buying_order(method: str, steps: Steps, underage: float, overage: float, abc
 class Allocation:
     level: np.ndarray  # (n,) position after ordering
     used: float  # dollars after ordering
-    price: float  # key of the first step that did not fit (0: nothing useful was left out)
+    price: float  # key of the first step that did not fit (0: nothing useful was left out); dollars only for the cost-based orders
     over: bool  # the position already exceeded the budget
     floor: float = np.nan  # CYC-MIN: the floor that was applied
 
