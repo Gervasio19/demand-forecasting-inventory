@@ -119,6 +119,8 @@ All three are derived from the Phase 1 table, which is never modified. Contracts
 | **ABC window** | last 52 full Walmart weeks | `revenue_52w`, `revenue_share`, `abc_class` |
 | **whole history** | all 1,941 days | `total_sales` |
 
+**These windows include the holdout (d_1914–d_1941).** Use the labels only for report slices; a label used for a decision must be rebuilt from data available at that time (D184).
+
 So `zero_share` (active-day window, starts at the first **priced** day) is **not** `1 − 1/adi`
 (daily SBC window, starts at the first **sale**): the days between first price and first sale count as
 zeros in `zero_share` but not in `adi`.

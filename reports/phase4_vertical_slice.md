@@ -16,8 +16,8 @@ the higher targets.
 > values marked **[H]** are hypothetical.
 
 Scope: 3,049 items, 51 weekly reviews (2015-04-26 … 2016-04-10), simulated days 2015-04-27 …
-2016-04-24. KPIs cover the 44 cycles after an 8-week warm-up (from 2015-06-22). The holdout (d_1914–d_1941)
-is never loaded. Rules D76–D87 were committed before the first real run; results and closure are in D88–D94.
+2016-04-24. KPIs cover the 44 cycles after an 8-week warm-up (from 2015-06-22). Sales of the holdout
+(d_1914–d_1941) are dropped before any fitting; the ABC and demand-class labels, used here only for the segment tables, include them (D184). Rules D76–D87 were committed before the first real run; results and closure are in D88–D94.
 Reproduce: `python -m dfio simulate`, then `python -m dfio simulate --figures-only`.
 
 ## 1. Setup

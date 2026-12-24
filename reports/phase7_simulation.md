@@ -4,16 +4,28 @@
 
 **Answer: yes for the two registered comparisons, when old stock keeps its value.** With random lead times and a planner who does not
 expect them, the cost-based target (NV) costs less than the uniform 95 % target (U95), and a reorder point (RSS) costs less than NV,
-in all three demand scenarios. **R1 passes 3/3 and R2 passes 3/3.** When stock older than 91 days loses half its cost, the picture is
-less simple: NV beats U95 only if the planner ignores late deliveries. Once both plan for them, NV costs **$11–13k more** than U95.
+in all three demand scenarios. **R1 passes 3/3 and R2 passes 3/3.**
+
+**The size of R1 depends on the planner, and its sign on the write-off.** NV − U95, base demand, 95 % interval [H]:
+
+| | Write-off 0 % | Write-off 50 % |
+|---|---|---|
+| Both unaware of late deliveries (R1 as registered) | **−$25.6k** (−29.5 to −21.8) | −$4.5k (−8.7 to −0.3) |
+| Both aware (report-only) | **−$12.2k** (−15.5 to −9.0) | **+$13.0k** (+9.0 to +16.8) |
+
+Once both plan for late deliveries, less than half of the gap remains, and **it reverses when stock older than 91 days loses half its cost**.
+
+> **Phase 7 closed 2026-12-24 (D183–D189).** Reporting changes only; no new simulation, R1 and R2 unchanged.
 
 > **Read this first.** This is a **stress test on the demand year already used in Phase 6, not independent confirmation**. Lead times,
 > shocks and costs are hypothetical **[H]**. Demand is observed (censored) sales, so service is optimistic. RSS+WO50 was **selected after
 > seeing Phase 6**. The intervals resample items and lead-time seeds. They do **not** cover another year, a wrong lead-time distribution, or
 > the shock draw: **each shock is a single fixed random path** (D173).
 
-**Holdout.** Holdout sales (d_1914–d_1941) were **not read**. The calendar and prices up to **d_1927** were read as known in advance [H],
-because the last two reviews forecast up to 28 days ahead.
+**Holdout.** The Phase 7 run did **not read** holdout sales (d_1914–d_1941). The calendar and prices up to **d_1927** were read as known in advance [H],
+because the last two reviews forecast up to 28 days ahead. No forecast or policy was fitted or selected on holdout sales in any phase, but the Phase 2 analysis
+and the ABC and demand-class labels used the full history, and some earlier pass/fail checks use those labels
+([list](#where-labels-from-the-full-history-enter-a-rule)). R1 and R2 do not.
 
 Rules D157–D175 were committed before any code, D176 before the run. There was one real run and nothing was tuned afterwards.
 
@@ -26,6 +38,7 @@ Rules D157–D175 were committed before any code, D176 before the run. There was
 - **Late deliveries hurt more than the demand jump.** With the usual 95 % target, late trucks doubled the cost of empty shelves. The
   four-week jump added about a quarter as much cost as the late trucks.
 - **A deeper buffer is the better protection, if the goods keep.** It cut lost sales by two thirds, and needs about $69k more stock on hand.
+  Its cost advantage is about half as large once both ways of ordering plan for late trucks.
 - **For goods that lose value with age, a deep buffer is not a safe choice.** If your deliveries are often late, first plan the order
   for late trucks. With that done, the leaner 95 % target was cheaper than the deep buffer when old stock lost half its value.
 - **Do not place an order line for every small top-up.** Waiting until stock reaches a trigger level cut order lines by a third and was
@@ -50,7 +63,17 @@ Unaware planner, random lead time, write-off 0 %, USD over 308 days [H]. Two-way
 
 - **Neither was a blind test.** D168 expected R1 to pass and called R2 less certain.
 - **R1 is large partly because U95 is badly prepared here.** The gap is $7.2k with a fixed lead time, $25.6k with an unaware
-  planner, and $12.2k when both plan for late deliveries.
+  planner, and $12.2k when both plan for late deliveries. NV's deep buffer covers late deliveries by accident. Once both plan for them, its extra stock
+  mostly attracts write-off: at 50 %, NV pays $25.2k more write-off than U95, which turns −$12.2k into +$13.0k.
+
+The same comparison when both planners are aware (report-only, not part of R1):
+
+| NV − U95, both aware | Write-off 0 % | Write-off 50 % |
+|---|---|---|
+| Base | −12,193 (−15,492 to −8,989) | +13,037 (+8,977 to +16,806) |
+| +30 % | −15,236 (−18,635 to −12,029) | +10,953 (+6,896 to +14,990) |
+| −30 % | −12,633 (−16,058 to −9,279) | +12,550 (+8,597 to +16,267) |
+
 - **R2 got narrower, as feared:** $5.4k with a fixed lead time, $3.2k with late deliveries. RSS postpones orders, so a late delivery finds
   it with less stock. For an aware planner the gap is back to $5.8k.
 
@@ -89,7 +112,7 @@ Mean of 30 lead-time seeds, USD over 308 days [H]. In-transit stock is reported 
 | RSS+WO50 | random | 41,095 | 25,534 | 11,881 | $194.8k | $74.4k | $269.2k |
 
 Late deliveries appear to free $6–7k of stock for every policy. **They do not:** the stock is on the road instead of in the store, and
-the sum of both is almost unchanged. Working capital that is paid at ordering does not fall.
+the sum of both is almost unchanged. Cash moves from the shelf to the truck; working capital that is paid at ordering does not fall.
 
 ### Lead time and shock, separately
 
@@ -123,8 +146,8 @@ Difference in total cost when stock older than 91 days loses half its cost [H], 
 | +30 % | aware | +10,953 (+6,896 to +14,990) | −10,737 (−11,398 to −10,047) | −9,187 (−10,758 to −7,605) | −8,970 (−12,383 to −5,561) |
 | −30 % | aware | +12,550 (+8,597 to +16,267) | −11,335 (−12,021 to −10,660) | −8,399 (−9,892 to −6,840) | −7,184 (−10,728 to −3,767) |
 
-- **The Phase 6 reversal depends on the planner.** D168 expected NV to lose to U95 at 50 %. It does with a fixed lead time (+$14.2k) and
-  with an aware planner (+$11.0k to +$13.0k), **but not with an unaware one** (−$4.3k to −$6.6k). There the expectation was wrong: U95 loses
+- **The expectation written before the run was wrong for the unaware planner (D185).** D168 expected NV to lose to U95 at 50 %. It does with a fixed lead time (+$14.2k) and
+  with an aware planner (+$11.0k to +$13.0k), **but not with an unaware one** (−$4.3k to −$6.6k). There U95 loses
   so many sales to late deliveries that its smaller write-off no longer compensates.
 - **The suggested wider gap with −30 % demand did not appear:** NV loses by $13.9k instead of $14.2k with a fixed lead time, and by $12.6k instead of
   $13.0k with an aware planner.
@@ -260,7 +283,7 @@ These numbers were not used to adjust anything.
 - **Overall coverage holds up:** 98.98 % and 98.92 % at τ = 0.992 for 17 and 21 days, against 99.04 % for 14 days.
 - **Class A is weaker at 21 days.** At τ = 0.992 the misses are 2.06 times the nominal rate, just over the factor of two that Phase 6 called
   "materially below" (D139). With +30 % demand it is 2.17 times at 17 days and 2.36 at 21. The aware planner therefore runs slightly below its target
-  on the best sellers.
+  on the best sellers. This is accepted as a limitation; nothing is recalibrated (D188).
 - **During the +30 % shock coverage drops to about 96–97 %** at τ = 0.992, four times the nominal misses. No planner here anticipates the shock.
 
 ## 7. Segments
@@ -283,7 +306,7 @@ Cost in thousand USD [H], base demand, unaware planner: **write-off 0 % / 50 %**
 
 - **Class C still does not reward NV:** it costs more than U95 at both write-off rates, as in Phase 6.
 - **Dormant items drive the write-off:** at 50 % they carry about a third of NV's total cost. RSS+WO50 reduces that, but U95 stays cheaper on them.
-- These are post-hoc cuts. ABC labels include holdout weeks and are used only to slice (D54).
+- These are post-hoc cuts. ABC and weekly class labels include holdout weeks; in Phase 7 they are used only for tables like this one.
 
 ## 8. Limitations
 
@@ -295,14 +318,37 @@ Cost in thousand USD [H], base demand, unaware planner: **write-off 0 % / 50 %**
 - **Frozen models.** Models after the shock were trained on the original series, so they never learned the shock (D164).
 - **Shock residuals stay in the calibration window** until the end of the simulation and keep targets up after +30 %.
 - **The cost model ignores** money tied up in transit, and Co still charges one week of holding whatever the lead time.
+- **Class A is covered less well at 21 days** (section 6): 2.06 times the nominal misses at τ = 0.992. Accepted, not recalibrated (D188).
+- **The holdout is not fully unseen,** see the next list.
+
+### Where labels from the full history enter a rule
+
+Phase 2 computed ABC classes from revenue over the last 52 full weeks of the table, and the daily and weekly demand classes (SBC) from the whole
+history. Both include the holdout. No forecast or policy was fitted or selected on holdout sales, but these rules use the ABC labels:
+
+| Rule | Phase | Checks that depend on ABC | Outcome |
+|---|---|---|---|
+| D61, "material" under-coverage | 3 | overall **or** any ABC class | failed at 14 days, also overall |
+| D66, window calibration gate | 3b | 12 of 16 cells per model | `ses` passes; `tsb` and `ma28_dow` fail on one ABC C cell |
+| **C2a** (the D66 gate for `lgbm`) | 5 | 12 of 16 cells | pass, 16/16 |
+| **C4** (from D62) | 5 | 9 of 15 checks | fail, 14/15; the failed check is class C |
+| D104, rehearsal stop rule | 5 | 12 of 24 cells | fired on dormant items only, not on an ABC cell |
+| D119, choice of the hurdle head, condition 2 | 5 | 12 of the 20 cells | condition met; the only *selection* step the labels touch |
+
+- **Not affected:** C1, C2b, C3, the Phase 4 comparison rule (D83), P1, P2, R1 and R2. They use all items or the dormant state, which only looks back.
+  The lumpy items of FR98 in Phase 6 have their own causal label (D131).
+- **SBC labels** are in no pass/fail rule. They and ABC appear in the segment tables of Phases 3 to 7.
+- **Softer influence:** the Phase 2 findings that guided features and baselines came from the full history as well.
+- **Not measured:** the checks above were not recomputed with causal labels, so it is unknown whether any outcome would change.
+- **Rule from now on (D184):** any label used for a decision must be causal, built only from data available at that time.
 
 ## 9. Implications for Phase 8
 
-- **Budget:** allocate on stock on hand **plus in transit**. On-hand stock alone looks smaller exactly when deliveries are late.
-- **Candidate policy: RSS with a lower target for dormant items, planned with the mixed lead-time demand.** Confirm it on the untouched holdout or
-  another store before calling it better.
-- **Let the planner set the write-off rate per category.** It decides between NV and U95 more than anything else tested here.
-- **Class C and dormant items first** when the budget is short: a high target pays least there.
+- **Budget:** it applies to stock on hand **plus on order, at cost** (D186). On-hand stock alone looks smaller exactly when deliveries are late.
+- **Candidate policy: RSS with a lower target for dormant items, planned with the mixed lead-time demand.** It is not
+  confirmed: that needs data not used for selection (D187). The holdout is used once, in Phase 10; a second store with everything frozen would be stronger evidence.
+- **The write-off rate per category is a planner input in the app** (D189), because it can reverse the choice between NV and U95. Reports keep the uniform 0 % and 50 %.
+- **Class C and dormant items first** when the budget is short: a high target pays least there. If ABC classes steer the budget, they must be rebuilt causally (D184).
 
 ## 10. Checks and reproduction
 

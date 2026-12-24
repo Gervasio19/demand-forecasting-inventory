@@ -7,7 +7,8 @@
 It passes C1, C2a, C2b and C3. It **fails C4**: daily RMSSE on ABC class C is worse than `ma28_dow`.
 
 > **Read this first.** Service is measured on observed (censored) sales, so it is optimistic (D85). These are backtest
-> numbers for one store and one year; the holdout has not been used. Values marked **[H]** are hypothetical.
+> numbers for one store and one year. No model was fitted or selected on holdout sales, but the ABC labels include the holdout weeks and define
+> some of the checks below (note under the table). Values marked **[H]** are hypothetical.
 
 Scope: 3,049 items, 13 origins, 51 weekly reviews, same harness and simulator as Phases 3 and 4. Rules D95–D109 and
 D116–D121 were committed before the results they judge. All runs on one Windows machine (D111).
@@ -25,6 +26,12 @@ D116–D121 were committed before the results they judge. All runs on one Window
 **The C4 failure.** Daily RMSSE on class C is 0.603 against 0.596 for `ma28_dow` (`lgbm_noprice`: 0.605). `ses` (0.598) also
 beats `lgbm` there. The other 14 checks pass, including 13 of 13 origins on all three metrics. On the same class C items
 `lgbm` has the better daily wQL (0.797 vs 0.838) and 14d wQL (0.299 vs 0.339 for `ses`). C2c (over-coverage): no cell flagged.
+
+**Labels that include holdout weeks (added 2026-12-24, D184).** ABC classes come from revenue over the last 52 full weeks of the whole table, so
+they include holdout sales. They define **12 of the 16 cells of C2a** and **9 of the 15 checks of C4**, including the failed one. They also define 12 of the 24
+cells of the rehearsal stop rule (D104), and so 12 of the 20 cells in condition 2 of the head selection (D119). In the rehearsal every ABC cell was within 2 pp
+of its target against a limit of 5 pp (D114). C1, C2b and C3 do not use them. The checks were not recomputed with causal labels.
+Full list: [Phase 7 report](phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule).
 
 ## 2. Accuracy (scenario A, all items)
 

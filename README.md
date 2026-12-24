@@ -4,9 +4,9 @@ End-to-end decision-support system on the **M5 (Walmart)** dataset: probabilisti
 inventory policy parameters → simulated cost and service outcomes → an interactive dashboard for
 a store replenishment planner.
 
-> **Status:** Phase 7 results are in and await review ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
+> **Status:** Phase 7 ✅ ([report](reports/phase7_simulation.md)): both registered criteria pass 3/3. Phase 6 ✅ ([report](reports/phase6_policy.md)): P1 passes, P2 fails (5 of 6 cost scenarios).
 >
-> **Stress test [H]:** with random late deliveries and ±30 % demand shocks, the cost-based target still costs less than the uniform 95 % target, and a reorder point costs less again. **This holds when old stock keeps its value.** If stock older than 91 days loses half its cost and the planner allows for late deliveries, the 95 % target is $11–13k cheaper than the cost-based one. Same demand year as Phase 6: a stress test, not independent confirmation.
+> **Stress test [H]:** with random late deliveries, the cost-based target costs **$25.6k less** than the uniform 95 % target if neither plans for lateness (the registered test), but only **$12.2k less** if both do (normal demand, old stock keeps its value). **If stock older than 91 days loses half its cost and both plan for lateness, the result reverses:** the 95 % target is $13.0k cheaper. The directions are the same with ±30 % demand shocks. A reorder point costs less than the cost-based target in every case tested. Same demand year as Phase 6: a stress test, not independent confirmation.
 >
 > **Policy result [H]:** under hypothetical costs, a cost-based service target lowers total cost by **9.0 %** against a uniform 95 % target (95 % CI of the saving $5.7k–8.5k on $79.7k). **It reverses if old stock loses value:** the break-even is a loss of about 17 % of cost on stock older than 91 days (10 % for FOODS; post-hoc). It also fails with half the margin, and ties up $223k of stock at cost instead of $153k.
 >
@@ -37,8 +37,8 @@ level at the lowest total inventory cost — and how much does a better forecast
 ## Key findings, Phase 3 ([details](reports/phase3_baselines.md))
 
 - **Leakage-proof harness first:** 13 rolling origins (Apr 2015 – Mar 2016), point + quantile
-  forecasts for days and 7/14/28-day sums, a holdout that is never loaded, and a test that catches a
-  model reading the future.
+  forecasts for days and 7/14/28-day sums, holdout sales dropped before any model runs
+  ([what did use them](#use-of-the-holdout)), and a test that catches a model reading the future.
 - **Baselines to beat:** simple exponential smoothing for the 14-day protection interval (wQL 0.184,
   best at 8 of 13 origins) and a 28-day moving average × weekday index for daily accuracy (RMSSE
   0.698, best at 12 of 13); Croston/SBA over-forecast by +6–12 % and lose almost everywhere.
@@ -87,11 +87,27 @@ All costs are hypothetical **[H]**.
 
 Lead times, shocks and costs are hypothetical **[H]**; the demand year is the one of Phase 6.
 
+- **The cost-based target beats the 95 % target by less once both plan for late deliveries, and then loses if old stock loses value.** Cost difference with normal
+  demand (95 % interval), minus means the cost-based target is cheaper:
+
+  | | Old stock keeps its value | Stock older than 91 days loses 50 % |
+  |---|---|---|
+  | Neither plans for lateness (registered test) | −$25.6k (−29.5 to −21.8) | −$4.5k (−8.7 to −0.3) |
+  | Both plan for lateness | **−$12.2k** (−15.5 to −9.0) | **+$13.0k** (+9.0 to +16.8) |
+
 - **Late deliveries cost more than a four-week demand jump of 30 %:** about 4 times as much under the 95 % target, 3 times under the other policies.
 - **Planning for late deliveries pays for every policy if stock keeps its value,** at the price of $18–34k more stock. At a 50 % write-off it clearly pays
   only for the 95 % target.
 - **Late deliveries make stock on hand look smaller, not the money tied up:** stock on hand plus in transit stays the same.
 - **Demand over 17 and 21 days is covered almost as well as over 14** (98.9–99.0 % at a 99.2 % target), except for the best sellers at 21 days.
+
+## Use of the holdout
+
+The holdout is the last 28 days of sales (d_1914–d_1941). **No forecast or policy was fitted or selected on holdout sales.** It is not
+fully unseen, though: the Phase 2 analysis and the item labels made there (ABC by revenue, demand class) used the full history, and
+the ABC labels are part of some pass/fail checks, among them C2a and C4 of Phase 5. The
+[full list](reports/phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule) is in the Phase 7 report. From now on, any label
+used for a decision must be built only from data available at that time. The holdout is used once, in Phase 10.
 
 ## Project structure
 
@@ -190,7 +206,7 @@ raw file or any contract violation. Columns and semantics: [`docs/data_dictionar
 | 4 | Thin end-to-end vertical slice | ✅ |
 | 5 | ML forecasting (LightGBM, quantiles) | ✅ |
 | 6 | Inventory policy design | ✅ |
-| 7 | Business simulation | 🔎 awaiting review |
+| 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ⏳ |
 | 9 | Decision-support app | ⏳ |
 | 10 | Documentation & final audit | ⏳ |

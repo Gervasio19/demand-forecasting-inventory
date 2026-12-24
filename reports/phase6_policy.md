@@ -9,8 +9,9 @@ than 91 days loses about **17 %** of its cost (post-hoc, section 1). NV ties up 
 The largest further saving comes from ordering less often (−7.4 %).
 
 > **Read this first.** Every cost is hypothetical **[H]** (`configs/costs.yaml`); the dataset has prices but no costs.
-> Service is measured on observed (censored) sales, so it is optimistic (D85). One store, 44 weekly cycles (308 days), holdout
-> not used. The confidence intervals resample items, not years.
+> Service is measured on observed (censored) sales, so it is optimistic (D85). One store, 44 weekly cycles (308 days).
+> No forecast or policy was fitted or selected on holdout sales. The ABC and demand-class labels in the segment tables include them, but P1 and P2 do not use
+> labels, and the lumpy items of FR98 are chosen with a causal label (D131, D184). The confidence intervals resample items, not years.
 
 Rules D127–D144 were committed before any code and D145 before the first real run. Nothing was tuned afterwards.
 

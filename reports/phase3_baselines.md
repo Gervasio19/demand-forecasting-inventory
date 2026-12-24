@@ -2,7 +2,8 @@
 
 Scope: 3,049 items, **13 rolling origins** (Sundays 2015-04-26 … 2016-03-27, step 28 days, expanding
 window), horizon 28 days, scored days 2015-04-27 … 2016-04-24. The holdout d_1914–d_1941
-(2016-04-25 … 2016-05-22) is dropped when the panel is loaded and is **not** scored here.
+(2016-04-25 … 2016-05-22) is dropped when the panel is loaded and is **not** scored here. The ABC labels in the gate of
+section 3b do include those weeks (open issue 4).
 Reproduce: `python -m dfio backtest --optional --comparison --sensitivity` (≈ 12.5 min, 17 models:
 9 default + `ets_ana` + 3 old-head comparison variants + 4 sensitivity variants), figures with
 `python -m dfio backtest --figures-only`. Logic: `src/dfio/forecasting/`, `src/dfio/evaluation/`.
@@ -149,7 +150,7 @@ every ABC class (e.g. A 0.771, B 0.695, C 0.596); `tsb` wins weekly-erratic (0.6
 "per-segment model selection" among baselines would chase noise; (b) Croston/SBA lose most on
 **weekly-intermittent** items (14-day wQL 0.42 vs 0.29) — exactly where they are meant to shine —
 because they keep forecasting the last demand size through long zero runs; (c) the Phase 2 labels
-are used for slicing only (D54).
+are used here for slicing; ABC also enters the D61 rule and the D66 gate (open issue 4, D184).
 
 ## 3. Calibration
 
@@ -463,11 +464,13 @@ backtest would be model selection on the evaluation data. This was confirmed in 
    dormant at the origin, the rest from shorter zero runs), see issue 8.
    (b) 28-day blocks are 1–2 pp short (not gated; relevant if L = 21). (c) `croston`/`sba` sit near the
    over-coverage edge. Every Phase 5 model must pass the same gate.
-2. **Holdout not yet used.** It is reserved for the final model; the backtest numbers above are
+2. **No model was fitted or selected on holdout sales.** They are reserved for the final evaluation; the backtest numbers above are
    in-sample for model *selection* and will be optimistic for whatever is selected.
 3. **Scenario B mixes two effects** (training mask and excluded item-origins); separating them
    (causal fit mask scored on A's cells) was not run. **Deferred to Phase 5** (D69).
-4. **Segment labels use the whole history** (ABC includes the holdout weeks, D54); slicing only.
+4. **Segment labels use the whole history** (ABC includes the holdout weeks, D54). *Corrected 2026-12-24 (D184):* this line used to say
+   "slicing only". The ABC labels also define 12 of the 16 cells of the D66 gate and the class part of the D61 rule, so they do enter
+   pass/fail results ([list](phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule)). The one failed cell of `tsb` and `ma28_dow` is an ABC C cell.
 5. **Cold start** (13 items not yet sold at the first origin) is excluded, not forecast.
 6. **Lead time L is still open (D07)**; 7/14/28-day blocks cover L = 0/7/21.
 7. Calibration bounds are wide at low volume (daily q0.5: 0.18–0.70), so daily calibration is a weak

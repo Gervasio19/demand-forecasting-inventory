@@ -23,6 +23,7 @@ reports/figures/*
 !reports/figures/phase4_*.png
 !reports/figures/phase5_*.png
 !reports/figures/phase6_*.png
+!reports/figures/phase7_*.png
 
 # ---- Python ----
 __pycache__/

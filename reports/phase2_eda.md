@@ -9,6 +9,10 @@ Logic: `src/dfio/analysis/`. Parameters: `configs/segment.yaml`. Decisions: D25â
 
 All effects below are **associations** estimated from observational sales data, not causal effects.
 
+> **The holdout is included here (note added 2026-12-24, D184).** This analysis and the ABC and demand-class labels use all 1,941 days, including
+> the 28 holdout days d_1914â€“d_1941. The ABC labels later entered some pass/fail checks ([list](phase7_simulation.md#where-labels-from-the-full-history-enter-a-rule)).
+> Any label used for a decision from now on must be rebuilt from data available at that time.
+
 ## Key findings
 
 | # | Finding | Implication |
