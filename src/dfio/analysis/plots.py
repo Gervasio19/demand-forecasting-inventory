@@ -22,6 +22,8 @@ from matplotlib.figure import Figure  # noqa: E402
 
 from dfio.analysis.intermittency import SBC_CLASSES  # noqa: E402
 from dfio.analysis.panel import Panel  # noqa: E402
+from dfio.analysis.stockouts import flag_runs, zero_runs  # noqa: E402
+from dfio.config import SegmentConfig  # noqa: E402
 
 CATEGORY_COLORS = {"FOODS": "#257de0", "HOBBIES": "#f47230", "HOUSEHOLD": "#00b894"}
 CLASS_COLORS = {"smooth": "#257de0", "erratic": "#f47230", "intermittent": "#00b894", "lumpy": "#f2a600"}
@@ -254,22 +256,24 @@ def plot_aggregation_effect(agg: pd.DataFrame) -> Figure:
 # --------------------------------------------------------------------------- 9 stockouts
 
 
-def pick_stockout_examples(segments: pd.DataFrame, runs: pd.DataFrame) -> list[tuple[str, str]]:
-    """Deterministic (item, anchor run type) examples: the busiest A item with a stockout,
-    the busiest A item with a moderate dormant gap (29-91 days), and the intermittent
-    item with the most stockout runs."""
-    seg = segments.assign(item=segments["item_id"].astype(str)).set_index("item")
-    r = runs.assign(item=runs["item_id"].astype(str))
-    # ties in mean_daily_sales resolve by item id: sort by id first, then a stable sort
-    a_items = seg[seg["abc_class"] == "A"].sort_index().sort_values("mean_daily_sales", ascending=False, kind="stable")
+def synthetic_examples(cfg: SegmentConfig, seed: int = 20261224) -> tuple[Panel, pd.DataFrame, list[tuple[str, str]]]:
+    """(panel, flagged runs, examples) of three invented series, run through the real detector.
 
-    so_items = set(r.loc[r["run_type"] == "stockout", "item"])
-    first = next(i for i in a_items.index if i in so_items)
-    mid_dormant = set(r.loc[(r["run_type"] == "dormant") & (r["length_days"] <= 91), "item"])
-    second = next(i for i in a_items.index if i in mid_dormant and i != first)
-    inter = seg[(seg["demand_class"] == "intermittent") & ~seg.index.isin([first, second])].sort_index()
-    third = inter.sort_values("n_stockout_runs", ascending=False, kind="stable").index[0]
-    return [(first, "stockout"), (second, "dormant"), (third, "stockout")]
+    Published figures must not show the sales of a real M5 item (D215), so the zero runs are planted here.
+    """
+    n = 420
+    rng = np.random.default_rng(seed)
+    week = 1 + 0.35 * np.sin(2 * np.pi * np.arange(n) / 7)
+    sales = np.stack([rng.poisson(rate * week) for rate in (40, 15, 1.6)]).astype(np.int32)
+    sales[0, 150:185] = sales[0, 226:246] = 0  # dormant for 5 weeks, then a stockout of 20 days
+    sales[1, 170:177] = sales[1, 205:275] = 0  # stockout of a week, then dormant for 10 weeks
+    sales[2, 200:217] = 0  # stockout in an intermittent series
+    items = pd.Index(["Synthetic fast item", "Synthetic medium item", "Synthetic slow item"], name="item_id")
+    dates = pd.date_range("2030-01-05", periods=n)
+    shape = sales.shape
+    panel = Panel(items, dates, np.arange(n) // 7, sales, np.ones(shape, bool), np.ones(shape, np.float32))
+    runs = flag_runs(zero_runs(panel, np.zeros(n, bool), cfg), cfg.stockout_alpha, cfg.max_stockout_days)
+    return panel, runs, [(items[0], "stockout"), (items[1], "dormant"), (items[2], "stockout")]
 
 
 @styled
@@ -299,7 +303,7 @@ def plot_stockout_examples(panel: Panel, runs: pd.DataFrame, examples: list[tupl
         ax.set_ylim(bottom=0)
     handles = [plt.Rectangle((0, 0), 1, 1, color=c, alpha=0.35) for c in HIGHLIGHT.values()]
     fig.legend(handles, [f"flagged {k} run" for k in HIGHLIGHT], loc="outside lower center", ncols=2)
-    fig.suptitle("Suspected stockout (≤ 28 d) and dormant (> 28 d) zero runs, 26-week windows",
+    fig.suptitle("Synthetic examples: suspected stockout (≤ 28 d) and dormant (> 28 d) zero runs, 26-week windows",
                  x=0.01, ha="left", fontsize=10, fontweight="bold")  # fmt: skip
     return fig
 
