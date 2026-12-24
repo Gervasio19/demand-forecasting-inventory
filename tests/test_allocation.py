@@ -9,7 +9,8 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from dfio.config import load_cost_config
 from dfio.forecasting.base import WindowDist
 from dfio.inventory.allocation import (
-    ABC, BUDGET_TOLERANCE, CYC, GREEDY, PROP, UNI, Steps, allocate, best_average, build_steps, buying_order, net_gain,
+    ABC, BUDGET_TOLERANCE, CYC, GREEDY, PROP, UNI, Steps, allocate, allocate_with_floors, best_average, build_steps, buying_order,
+    expected_fill, net_gain,
 )  # fmt: skip
 from dfio.inventory.costs import critical_ratio
 from dfio.inventory.mixture import mixture_loss, mixture_target
@@ -190,3 +191,48 @@ def test_cyc_never_wants_more_than_the_cost_based_target():
     wide = build_steps(long, short, W, 0.9999, np.ones(200, bool))
     level = allocate(buying_order(CYC, wide, K, H), wide, np.zeros(200, int), np.ones(200), np.inf).level
     assert (level <= mixture_target(long, W, TAU)).all()
+
+
+def floors_case(seed=6, n=90):
+    rng = np.random.default_rng(seed)
+    group = np.arange(n) % 3
+    st, _, _ = steps_of(np.exp(rng.normal(0.8, 1, n) - group), 1 + rng.gamma(2, 1 + group, n))
+    return st, rng.uniform(1, 9, n), group, buying_order(CYC, st, K, H)
+
+
+def test_floors_are_met_when_they_fit():
+    st, c, group, order = floors_case()
+    zero = np.zeros(90, int)
+    budget = 0.75 * allocate(order, st, zero, c, np.inf).used
+    free = allocate(order, st, zero, c, budget)
+    assert expected_fill(st, free.level, c, group).min() < 0.9
+    r = allocate_with_floors(order, st, zero, c, budget, group, 0.9)
+    fill = expected_fill(st, r.level, c, group)
+    assert r.floor == 0.9 and fill.min() >= 0.9 - 1e-9 and r.used <= budget + BUDGET_TOLERANCE
+    assert r.price >= free.price  # the money for the floor is missing elsewhere
+    same = allocate_with_floors(order, st, zero, c, budget, group, 0.2)  # a floor that does not bind changes nothing
+    assert (same.level == free.level).all() and same.price == free.price
+
+
+def test_floors_that_do_not_fit_are_lowered_together():
+    st, c, group, order = floors_case()
+    zero = np.zeros(90, int)
+    budget = 0.35 * allocate(order, st, zero, c, np.inf).used
+    r = allocate_with_floors(order, st, zero, c, budget, group, 0.95)
+    fill = expected_fill(st, r.level, c, group)
+    assert 0 < r.floor < 0.95 and r.used <= budget + BUDGET_TOLERANCE
+    assert (fill >= r.floor - 1e-9).all() and fill.max() - fill.min() < 0.05  # all categories end near the same level
+    higher = allocate_with_floors(order, st, zero, c, budget * 1.1, group, 0.95)
+    assert higher.floor > r.floor
+
+
+def test_floors_count_stock_that_is_already_there():
+    st, c, group, order = floors_case()
+    rng = np.random.default_rng(7)
+    pos = rng.integers(0, 6, 90)  # some items are above everything the methods want
+    budget = float(pos @ c) + 60
+    r = allocate_with_floors(order, st, pos, c, budget, group, 0.95)
+    assert (r.level >= pos).all() and r.used <= budget + BUDGET_TOLERANCE
+    assert (expected_fill(st, r.level, c, group) >= r.floor - 1e-9).all()
+    over = allocate_with_floors(order, st, pos, c, float(pos @ c) - 1, group, 0.95)
+    assert over.over and (over.level == pos).all()

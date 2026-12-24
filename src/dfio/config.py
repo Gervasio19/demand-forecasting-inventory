@@ -524,6 +524,7 @@ def load_policy_config(path: Path | str | None = None, root: Path | str | None =
 
 
 DEFAULT_STRESS_CONFIG: Path = REPO_ROOT / "configs" / "stress.yaml"
+DEFAULT_ALLOCATION_CONFIG: Path = REPO_ROOT / "configs" / "allocation.yaml"
 
 
 @dataclass(frozen=True)
@@ -608,4 +609,60 @@ def load_stress_config(path: Path | str | None = None, root: Path | str | None =
         worst_share=float(raw["worst_share"]),
         coverage_levels=tuple(float(t) for t in raw["coverage_levels"]),
         n_jobs=int(raw["n_jobs"]),
+    )
+
+
+@dataclass(frozen=True)
+class AllocationConfig:
+    """Phase 8: methods under a stock budget (D193-D205). Budgets and floors are [H]."""
+
+    output_dir: Path
+    regression_dir: Path
+    budget_levels: tuple[float, ...]
+    methods: tuple[str, ...]
+    unconstrained: tuple[str, ...]
+    long_windows: tuple[int, ...]
+    short_windows: tuple[int, ...]
+    min_fill: float
+    abc_until: int  # last day used for the causal labels
+    criterion: str
+    criterion_policies: tuple[str, str]  # (A, B): cost of A minus cost of B
+    practical_threshold: float
+    zero_stock_min_demand: float
+    n_jobs: int
+
+    def __post_init__(self) -> None:
+        if not self.budget_levels or not all(0 < b < 1 for b in self.budget_levels) or list(self.budget_levels) != sorted(set(self.budget_levels)):
+            raise ValueError("budget levels must be increasing shares in (0, 1)")
+        if len(self.long_windows) != len(self.short_windows) or any(a <= b for a, b in zip(self.long_windows, self.short_windows)):
+            raise ValueError("every lead time needs a long and a shorter window")
+        if not 0 < self.min_fill < 1:
+            raise ValueError("the minimum fill rate must lie in (0, 1)")
+        if not {*self.unconstrained, *self.criterion_policies} <= set(self.methods):
+            raise ValueError("an unknown method is named")
+
+    @property
+    def windows(self) -> tuple[int, ...]:
+        return tuple(sorted({*self.long_windows, *self.short_windows}))
+
+
+def load_allocation_config(path: Path | str | None = None, root: Path | str | None = None) -> AllocationConfig:
+    root = Path(root).resolve() if root is not None else REPO_ROOT
+    with Path(path or DEFAULT_ALLOCATION_CONFIG).open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    return AllocationConfig(
+        output_dir=root / raw["outputs"]["dir"],
+        regression_dir=root / raw["outputs"]["regression_dir"],
+        budget_levels=tuple(float(b) for b in raw["budget_levels"]),
+        methods=tuple(str(m) for m in raw["methods"]),
+        unconstrained=tuple(str(m) for m in raw["unconstrained"]),
+        long_windows=tuple(int(w) for w in raw["windows"]["long"]),
+        short_windows=tuple(int(w) for w in raw["windows"]["short"]),
+        min_fill=float(raw["min_fill"]),
+        abc_until=parse_day(raw["abc_labels_until"]),
+        criterion=str(raw["criterion"]["name"]),
+        criterion_policies=tuple(str(p) for p in raw["criterion"]["policies"]),
+        practical_threshold=float(raw["practical_threshold"]),
+        zero_stock_min_demand=float(raw["zero_stock_min_demand"]),
+        n_jobs=int(raw["jobs"]),
     )

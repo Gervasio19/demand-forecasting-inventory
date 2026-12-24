@@ -84,3 +84,19 @@ def test_simulation_config_rejects_misaligned_reviews():
 
     with pytest.raises(ValueError, match="multiple of review_period"):
         dataclasses.replace(load_simulation_config(), last_review=1900)
+
+
+def test_allocation_config_and_its_checks():
+    import dataclasses
+
+    import pytest
+
+    from dfio.config import load_allocation_config, load_stress_config
+
+    cfg, stress = load_allocation_config(), load_stress_config()
+    assert cfg.budget_levels == (0.6, 0.7, 0.8, 0.9) and cfg.criterion_policies == ("CYC", "UNI") and cfg.min_fill == 0.95
+    assert cfg.long_windows == stress.windows and cfg.short_windows == stress.lead_days and cfg.windows == (7, 10, 14, 17, 21)
+    assert len(cfg.methods) * 4 + len(cfg.unconstrained) == 28  # x 30 seeds = 840 simulations (D204)
+    for bad in ({"budget_levels": (0.9, 0.6)}, {"budget_levels": (0.5, 1.0)}, {"min_fill": 1.0}, {"short_windows": (7, 10, 21)}, {"unconstrained": ("X",)}):
+        with pytest.raises(ValueError):
+            dataclasses.replace(cfg, **bad)

@@ -184,3 +184,61 @@ def allocate(order: Order, steps: Steps, position: np.ndarray, unit_cost: np.nda
     cut = min(int(np.searchsorted(spent, budget - held + BUDGET_TOLERANCE, side="right")), order.n_useful)
     level = _bought(steps, above, rank < cut, position)
     return Allocation(level, float(level @ unit_cost), float(order.key[cut]) if cut < order.n_useful else 0.0, False)
+
+
+def allocate_with_floors(
+    order: Order, steps: Steps, position: np.ndarray, unit_cost: np.ndarray, budget: float, group: np.ndarray, floor: float
+) -> Allocation:
+    """CYC with a minimum expected fill rate by value in every group (D198).
+
+    Expected fill of a group = 1 - sum c F(S) / sum c F(0). Each group first buys as far down the common order as
+    its floor needs; the rest of the budget follows the order. If the floors do not fit, one lower floor
+    applies to all groups: the highest that fits.
+    """
+    held = float(position @ unit_cost)
+    if held > budget:
+        return Allocation(position.copy(), held, np.nan, True)
+    n, groups = len(order.rank), int(group.max()) + 1
+    left = budget - held + BUDGET_TOLERANCE
+    item = steps.item
+    above, rank = chain_rank(order, steps, position)
+    owner, cost = group[item[above]], unit_cost[item[above]]
+    slot = owner * n + rank
+    spent = np.cumsum(np.bincount(slot, cost, groups * n).reshape(groups, n), axis=1)
+    saved = np.cumsum(np.bincount(slot, cost * steps.loss[above], groups * n).reshape(groups, n), axis=1)
+    demand = np.bincount(group, unit_cost * steps.loss_at_zero, groups)
+    below = np.ones(n, bool)
+    below[above] = False
+    lost = demand - np.bincount(group[item[below]], (unit_cost[item] * steps.loss)[below], groups)
+
+    def cuts(f: float) -> np.ndarray:
+        """Per group: how many ranks must be bought for an expected fill rate f (all of them if it is out of reach)."""
+        need = lost - (1.0 - f) * demand
+        return np.array([0 if x <= 1e-12 * d else min(int(np.searchsorted(s, x, side="left")) + 1, n) for x, s, d in zip(need, saved, demand)])
+
+    def price_of(cut: np.ndarray) -> np.ndarray:
+        return np.where(cut > 0, spent[np.arange(groups), np.maximum(cut, 1) - 1] if n else 0.0, 0.0)
+
+    applied = floor
+    first = cuts(floor)
+    fits = price_of(first).sum() <= left
+    if not fits:
+        lo, hi = 0.0, floor  # the position itself always meets a floor of 0
+        for _ in range(50):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if price_of(cuts(mid)).sum() <= left else (lo, mid)
+        applied, first = lo, cuts(lo)
+    total = np.maximum(spent, price_of(first)[:, None]).sum(axis=0)
+    cut = min(int(np.searchsorted(total, left, side="right")), order.n_useful)
+    level = _bought(steps, above, rank < np.maximum(first, cut)[owner], position)
+    price = float(order.key[cut]) if cut < order.n_useful else 0.0
+    return Allocation(level, float(level @ unit_cost), price, False, applied)
+
+
+def expected_fill(steps: Steps, level: np.ndarray, unit_cost: np.ndarray, group: np.ndarray) -> np.ndarray:
+    """Expected fill rate by value of each group, by the formula."""
+    item = steps.item
+    bought = steps.unit < level[item]
+    demand = np.bincount(group, unit_cost * steps.loss_at_zero)
+    saved = np.bincount(group[item[bought]], (unit_cost[item] * steps.loss)[bought], len(demand))
+    return saved / np.where(demand > 0, demand, np.nan)
