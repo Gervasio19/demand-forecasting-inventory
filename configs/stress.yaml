@@ -1,0 +1,47 @@
+# Stress test of the Phase 6 policies: uncertain lead time and demand shocks — Phase 7.
+# EVERY scenario value here is [H]: an assumption, not Walmart data. Decisions D157–D175 (docs/decision_log.md).
+# Fixed before any Phase 7 code or run; not tuned on the results. Costs come from configs/costs.yaml, the
+# schedule, R and warm-up from configs/simulation.yaml, policies and tau from configs/policy.yaml.
+
+outputs:
+  dir: data/processed/phase7            # its own folder; no earlier result is overwritten
+
+driver: lgbm                            # hurdle head for dormant items (D122); models frozen, never retrained
+policies: [U95, NV, RSS, RSS+WO50]      # RSS+WO50 was selected after seeing Phase 6 (D156)
+planners: [unaware, aware]              # D161
+
+lead_time:                              # D158 [H]
+  days: [7, 10, 14]
+  probabilities: [0.80, 0.15, 0.05]
+  seeds: 30                             # common random numbers: shared by policies, planners and demand scenarios
+  base_seed: 20261223                   # seed k draws from default_rng([base_seed, k]), one draw per review
+  shared_by: delivery                   # all items of a review arrive together
+  department_sensitivity: true          # report-only: one draw per department and review, base demand, unaware
+
+demand:                                 # D163 [H]
+  first_day: d_1690                     # Monday 2015-09-14
+  last_day: d_1717                      # Sunday 2015-10-11; 28 days, no closure day
+  share: 0.30                           # B ~ Binomial(D, share) per item-day; up = D + B, down = D - B, same B
+  seed: 20261223
+  scenarios: {base: 0, up: 1, down: -1} # sign of B
+
+forecast:                               # D162
+  windows: [14, 17, 21]                 # R + L for each lead time
+  known_until: d_1927                   # calendar and prices only [H]; sales stop at d_1913
+
+write_off_shares: [0.0, 0.5]            # always side by side
+
+criteria:                               # D165: unaware planner, random lead time, write-off 0 %, every demand scenario
+  R1: [NV, U95]                         # cost of the first minus cost of the second, interval entirely below 0
+  R2: [RSS, NV]
+
+bootstrap:                              # D166: two-way, items x seeds
+  resamples: 2000
+  seed: 20261223
+  confidence: 0.95
+
+worst_share: 0.10                       # D167: 3 of 30 seeds, descriptive only
+
+coverage_levels: [0.95, 0.99, 0.992]    # report-only, as in D139
+
+n_jobs: 3                               # worker processes; results do not depend on it
