@@ -1,6 +1,6 @@
 # Deploying the app (demo mode only)
 
-Nothing has been deployed yet. This guide is for the owner of the project.
+The demo has been online since 2026-12-26: <https://demand-forecasting-inventory.streamlit.app>. This guide is for the owner of the project.
 
 **Two rules first (D215, D216, D228):**
 

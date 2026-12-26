@@ -3,7 +3,7 @@
 **Problem.** A store manager orders about 3,000 products every week. Too little loses sales, too much ties up money. How much should be ordered, and does a better forecast help?
 
 **What was built.** A system that forecasts demand with its uncertainty, sets a stock target for every product, splits a limited budget, and shows an order list with a reason for each line. The app is in English and
-Vietnamese and has a public demo mode with synthetic data only.
+Vietnamese and has a [public demo](https://demand-forecasting-inventory.streamlit.app) with synthetic data only.
 
 **Data.** M5 (Walmart, 2011–2016): 3,049 products in store CA_1 for development, store TX_1 for the final check.
 

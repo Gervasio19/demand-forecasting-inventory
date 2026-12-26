@@ -2,6 +2,8 @@
 
 **From a demand forecast to an order list with reasons, tested on Walmart's M5 data.**
 
+**▶ [Open the live demo](https://demand-forecasting-inventory.streamlit.app)** (synthetic data, English and Vietnamese; it may need a minute to wake up)
+
 A store manager decides every week how much of about 3,000 products to order. Too little loses sales, too much ties up money. This project forecasts demand with its uncertainty, turns the
 forecast into order quantities, splits a limited budget over the products, and explains each order line in an app.
 
@@ -27,9 +29,11 @@ Post-hoc explanation of T2: about a quarter of the extra units lost came from on
 
 ## The app
 
-It answers *"what should I order this week, and why?"* in English and Vietnamese. **Every item, sale and price in the picture is synthetic.**
+It answers *"what should I order this week, and why?"* in English and Vietnamese. **Every item, sale and price in the demo and the picture is synthetic.**
 
 ![Orders page of the demo on an 80 % budget: what the budget removed, then the order list with quantities and reasons](docs/images/app_orders.png)
+
+To run it on your computer:
 
 ```bash
 git clone https://github.com/Gervasio19/demand-forecasting-inventory.git
