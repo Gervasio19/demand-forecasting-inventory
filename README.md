@@ -32,8 +32,8 @@ It answers *"what should I order this week, and why?"* in English and Vietnamese
 ![Orders page of the demo on an 80 % budget: what the budget removed, then the order list with quantities and reasons](docs/images/app_orders.png)
 
 ```bash
-git clone https://github.com/Gervasio19/m5-replenishment-planner.git
-cd m5-replenishment-planner
+git clone https://github.com/Gervasio19/demand-forecasting-inventory.git
+cd demand-forecasting-inventory
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -r app/requirements.txt    # Python 3.13; no M5 files needed

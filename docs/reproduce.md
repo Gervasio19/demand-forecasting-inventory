@@ -9,8 +9,8 @@ Python 3.13 is the tested version.
 **Windows (PowerShell or Command Prompt)**
 
 ```bat
-git clone https://github.com/Gervasio19/m5-replenishment-planner.git
-cd m5-replenishment-planner
+git clone https://github.com/Gervasio19/demand-forecasting-inventory.git
+cd demand-forecasting-inventory
 py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m pytest
@@ -22,8 +22,8 @@ py -3.13 -m venv .venv
 ```bash
 xcode-select --install                      # git; skip if already installed
 brew install python@3.13 libomp             # libomp: LightGBM needs it on macOS only
-git clone https://github.com/Gervasio19/m5-replenishment-planner.git
-cd m5-replenishment-planner
+git clone https://github.com/Gervasio19/demand-forecasting-inventory.git
+cd demand-forecasting-inventory
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -87,7 +87,7 @@ raw file or any contract violation. Columns and semantics: [`data_dictionary.md`
 ## Project structure
 
 ```
-m5-replenishment-planner/
+demand-forecasting-inventory/
 ├── configs/            # YAML configs: data subset, backtest windows, cost & lead-time assumptions [H]
 ├── data/
 │   ├── raw/            # original M5 CSVs (you download these — git-ignored)
