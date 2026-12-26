@@ -5,7 +5,7 @@ Nothing has been deployed yet. This guide is for the owner of the project.
 **Two rules first (D215, D216, D228):**
 
 1. Only the synthetic demo may be published. The full mode holds M5 data and runs on your own computer only.
-2. This repository must stay **private** until its git history is handled in Phase 10: old commits contain a few M5 rows. A deployed app does not need a public repository.
+2. Deploy only from the repository with the cleaned history (D255). The old private repository contains a few M5 rows in old commits: never make it public, never push its branches anywhere else.
 
 ## 1. Check on your computer
 
@@ -30,10 +30,7 @@ Every page must show the yellow **DEMO: SYNTHETIC DATA** banner, and "Demo (synt
 
 ## 2. Choose where the code comes from
 
-- **From this private repository.** Push the app commits, then give Streamlit Community Cloud access to private repositories when it asks. Check the current limits for private
-  apps on Streamlit's site, and who may open the app in its sharing settings.
-- **From a new, separate repository without the old history.** Copy only `app/`, `src/`, `.streamlit/` and `.gitattributes` from a fresh clone, and commit them as a first commit.
-  Do not push branches of this repository there: that would copy the history.
+Use the public repository `m5-replenishment-planner`, branch `main`. Its history was rewritten without the M5 excerpts and checked (D255).
 
 ## 3. Deploy on Streamlit Community Cloud
 

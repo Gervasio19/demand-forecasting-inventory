@@ -417,7 +417,7 @@ Written by `python -m dfio build-app-data` (M5, about 28 MB) and `python -m dfio
 | `comparisons.parquet` | saved differences between policies with 95 % intervals, base costs |
 | `models.parquet`, `calibration.parquet` | saved forecast errors and coverage, scenario A |
 
-`app/study_results.json` (committed): results of the pre-registered criteria and a few totals of the M5 study, no item-level value.
+`app/study_results.json` (committed): results of the pre-registered criteria, the final audit (`audit`: H1, T1, T2, S1–S7) and a few totals of the M5 study, no item-level value.
 
 ## 12. Phase 10 outputs (not committed, except the lock file)
 
