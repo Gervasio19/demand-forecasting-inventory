@@ -129,4 +129,4 @@ used for a decision must be built only from data available at that time. The hol
 | 7 | Business simulation | ✅ |
 | 8 | Budget-constrained multi-product allocation | ✅ |
 | 9 | Decision-support app | ✅ |
-| 10 | Final audit ([report](../reports/phase10_final_audit.md)), documentation & publication | ✅ |
+| 10 | Final audit ([report](../reports/phase10_final_audit.md)), documentation & publication ([live demo](https://demand-forecasting-inventory.streamlit.app)) | ✅ |
