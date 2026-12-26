@@ -27,6 +27,7 @@ from dfio.config import (
 )  # fmt: skip
 from dfio.data.errors import MissingInputError
 from dfio.data.prepare import write_parquet
+from dfio.evaluation.audit import accuracy_row, load_audit_config
 from dfio.evaluation.known import load_known_inputs
 from dfio.evaluation.label_check import causal_abc
 from dfio.evaluation.masks import causal_dormant
@@ -314,15 +315,51 @@ def study_results(src: Sources) -> dict:
 
     main = saving(src.policy.primary)
     return {
-        "source": "M5, store CA_1, simulated weeks before the holdout; every cost is hypothetical",
+        "source": "M5, store CA_1, simulated weeks before the holdout; `audit`: holdout of CA_1 and store TX_1; every cost is hypothetical",
         "criteria": [{"id": i, "phase": p, "passed_checks": n, "checks": m, "passed": n == m} for i, p, n, m in rows],
         "stock_saving": {**{k: float(main[k]) for k in ("saving", "ci_low", "ci_high")}, "fill_rate": float(main["service_level"]),
                          "saving_without_future_prices": float(saving(f"{src.policy.primary}_noprice")["saving"])},
+        "audit": audit_results(src, src.backtest_dir.parents[1]),
         "a1_worth_it_in_practice": int(k8["worth_it_in_practice"].sum()),
         "differences": {
             "prop_uni_60": difference("budget", AWARE, "60", "PROP", UNI, 0.0), "cyc_uni_60": difference("budget", AWARE, "60", "CYC", UNI, 0.0),
             **{f"nv_u95_{p}_{round(100 * s)}": difference("policy", p, NO_BUDGET, "NV", "U95", s) for p in src.stress.planners for s in src.stress.write_off_shares},
         },
+    }  # fmt: skip
+
+
+def audit_results(src: Sources, folder: Path) -> dict:
+    """The final audit of Phase 10 from its saved tables: the three primary claims and every registered test (D251, D254)."""
+    h1 = _read(folder / "phase10" / "holdout" / "summary" / "h1.parquet")
+    tests = _read(folder / "TX_1" / "audit" / "tests.parquet")
+    points = _read(folder / "TX_1" / "audit" / "t2_points.parquet")
+    tests = pd.concat([h1, tests[~tests["test"].str.startswith("(") & ~tests["test"].str.contains("report-only")]], ignore_index=True)
+    by = {k: g for k, g in tests.groupby("test", sort=False)}
+
+    def checks(test: str, g: pd.DataFrame) -> tuple[int, int]:
+        r = g.iloc[0]
+        if test == "T2":  # every comparable point above 0, and the lower limit at the 95 % level (as C3)
+            return int(r["points_better"]) + int(r["ci_low"] > 0), int(r["points"]) + 1
+        if test == "S1":
+            return int(r["points_better"]), int(r["points"])
+        return int(g["verdict"].isin(["PASS", "EQUIVALENT"]).sum()), len(g)
+
+    rows = []
+    for test, g in by.items():
+        n, m = checks(test, g)
+        passed = (g["verdict"].isin(["PASS", "EQUIVALENT"])).all() and g["overall"].dropna().eq("PASS").all() if test != "S1" else g["verdict"].eq("PASS").all()
+        if passed != (n == m):
+            raise RegressionError(f"{test}: the saved verdict does not agree with {n} of {m} checks")
+        rows.append({"id": test, "phase": 10, "data": "CA_1 holdout" if test == "H1" else "TX_1", "primary": bool(g["primary"].iloc[0]), "passed_checks": n, "checks": m, "passed": bool(passed)})
+    error = ("value_a", "value_b", "relative", "relative_low", "relative_high")
+    first = accuracy_row("C1", src.backtest_dir, load_audit_config(), src.bt.quantiles)  # the backtest on CA_1, the same statistic
+    value = points[(points["tau"] == 0.95) & (points["basis"] == "value")]
+    s6 = by["S6"].iloc[0]
+    return {
+        "tests": rows,
+        "forecast_error": {t: {k: float(r[k]) for k in error} for t, r in (("C1", first), ("H1", by["H1"].iloc[0]), ("T1", by["T1"].iloc[0]))},
+        "stock_saving": {"saving": float(by["T2"].iloc[0]["difference"]), **{k: float(by["T2"].iloc[0][k]) for k in ("ci_low", "ci_high")}, "saving_in_value": float(value["saving"].iloc[0])},
+        "s6": {k: float(s6[k]) for k in ("relative", "relative_low", "relative_high")},
     }  # fmt: skip
 
 

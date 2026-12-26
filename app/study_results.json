@@ -1,5 +1,5 @@
 {
- "source": "M5, store CA_1, simulated weeks before the holdout; every cost is hypothetical",
+ "source": "M5, store CA_1, simulated weeks before the holdout; `audit`: holdout of CA_1 and store TX_1; every cost is hypothetical",
  "criteria": [
   {
    "id": "C1",
@@ -78,6 +78,152 @@
   "ci_high": 0.10254751435255294,
   "fill_rate": 0.9859901026142248,
   "saving_without_future_prices": 0.07802910118523387
+ },
+ "audit": {
+  "tests": [
+   {
+    "id": "H1",
+    "phase": 10,
+    "data": "CA_1 holdout",
+    "primary": true,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "T1",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": true,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "T2",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": true,
+    "passed_checks": 9,
+    "checks": 11,
+    "passed": false
+   },
+   {
+    "id": "S1",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 24,
+    "checks": 24,
+    "passed": true
+   },
+   {
+    "id": "S2a",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "S2b",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "S3a",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "S3b",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "S4",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 1,
+    "checks": 1,
+    "passed": true
+   },
+   {
+    "id": "S5",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 4,
+    "checks": 4,
+    "passed": true
+   },
+   {
+    "id": "S6",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 0,
+    "checks": 1,
+    "passed": false
+   },
+   {
+    "id": "S7",
+    "phase": 10,
+    "data": "TX_1",
+    "primary": false,
+    "passed_checks": 4,
+    "checks": 4,
+    "passed": true
+   }
+  ],
+  "forecast_error": {
+   "C1": {
+    "value_a": 0.15888384798246427,
+    "value_b": 0.18417525361983267,
+    "relative": -0.13732249659106718,
+    "relative_low": -0.16289617797690456,
+    "relative_high": -0.11400135073461905
+   },
+   "H1": {
+    "value_a": 0.15616169515289752,
+    "value_b": 0.1788772179270713,
+    "relative": -0.12698946818054255,
+    "relative_low": -0.1652937719439122,
+    "relative_high": -0.09042393056010677
+   },
+   "T1": {
+    "value_a": 0.18513332743120112,
+    "value_b": 0.21076010089174274,
+    "relative": -0.12159214838156142,
+    "relative_low": -0.14228480418194336,
+    "relative_high": -0.10223363927313306
+   }
+  },
+  "stock_saving": {
+   "saving": 0.02347957419031066,
+   "ci_low": -0.036110130254743,
+   "ci_high": 0.06756652239980461,
+   "saving_in_value": -0.001033589992251116
+  },
+  "s6": {
+   "relative": -0.011466995778255367,
+   "relative_low": -0.020531965566865425,
+   "relative_high": -0.0021794466517916413
+  }
  },
  "a1_worth_it_in_practice": 0,
  "differences": {

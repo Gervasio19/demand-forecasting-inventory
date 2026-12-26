@@ -66,6 +66,11 @@ def pct(share: float, digits: int = 0) -> str:
     return f"{num(100 * share, digits)}%"
 
 
+def signed(share: float, digits: int = 0) -> str:
+    """Percentage that always shows its sign."""
+    return ("+" if share > 0 else "") + pct(share, digits)
+
+
 def day(d) -> str:
     d = pd.Timestamp(d)
     return d.strftime("%d/%m/%Y") if lang() == "vi" else d.strftime("%d %b %Y")

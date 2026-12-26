@@ -25,7 +25,7 @@ with left:
     st.subheader(t("assumptions.live"))
     st.markdown(t("assumptions.live_text"))
     st.subheader(t("assumptions.limits"))
-    st.markdown("\n".join(f"- {t(f'assumptions.limit{i}')}" for i in range(1, 8)))
+    st.markdown("\n".join(f"- {t(f'assumptions.limit{i}')}" for i in range(1, 9)))
 with right:
     st.subheader(t("assumptions.review"))
     st.markdown(t("assumptions.review_text"))

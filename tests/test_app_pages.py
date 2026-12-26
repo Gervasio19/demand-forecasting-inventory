@@ -159,13 +159,20 @@ def test_every_flagged_line_says_why_and_no_sentence_is_long(demo_only, lang):
 @pytest.mark.parametrize("mode", ["full", "demo"])
 def test_the_main_result_comes_first_and_from_the_saved_study(both_modes, mode, lang):
     at = start("overview", lang=lang, mode=mode)
-    saved = json.loads((APP / "study_results.json").read_text(encoding="utf-8"))["stock_saving"]
+    study = json.loads((APP / "study_results.json").read_text(encoding="utf-8"))
     show = lambda x: f"{100 * x:.1f}".replace(".", "," if lang == "vi" else ".")  # noqa: E731
-    text = next(e.value for e in at.markdown if "LightGBM" in e.value)
-    assert all(show(saved[k]) in text for k in ("saving", "ci_low", "ci_high", "fill_rate", "saving_without_future_prices"))
-    assert TEXTS[lang]["overview.main_note"] in words(at)
     order = [e.value for e in at.markdown]
-    assert order.index(text) < next(i for i, x in enumerate(order) if x.startswith("- **"))
+    main = next(x for x in order if "LightGBM" in x)
+    errors = study["audit"]["forecast_error"]
+    assert all(show(-errors[k][c]) in main for k in ("H1", "T1") for c in ("relative", "relative_low", "relative_high"))
+    assert any(TEXTS[lang]["overview.main_title"].format(error="12%") == e.value for e in at.subheader)
+    # the stock saving comes later and never without the second store next to it
+    first, second = (next(i for i, x in enumerate(order) if show(s["saving"]) in x) for s in (study["stock_saving"], study["audit"]["stock_saving"]))
+    assert order.index(main) < first < second < next(i for i, x in enumerate(order) if x.startswith("- **") and "[H]" in x)
+    result = {"en": "FAIL", "vi": "KHÔNG ĐẠT"}[lang]
+    t2 = order[second + 1]
+    assert result in t2 and all(show(abs(study["audit"]["stock_saving"][k])) in t2 for k in ("ci_low", "ci_high", "saving_in_value")) and "−" + show(0.0361) in t2
+    assert show(study["stock_saving"]["saving"]) not in main and all(TEXTS[lang][f"overview.{k}_note"] in words(at) for k in ("main", "stock"))
 
 
 @pytest.mark.parametrize("state", ["none", "90", "80", "70", "60"])
@@ -227,9 +234,13 @@ def test_history_ends_at_the_review_day(demo_only):
     assert dates.max() == pd.Timestamp(review)
 
 
-def test_the_findings_show_the_two_fails_and_only_those(demo_only):
-    t = start("overview", lang="en").table[0].value
-    assert set(t.index[t["Result"].str.contains("FAIL")]) == {"C4", "P2"} and len(t) == 10 and t.loc["C2a", "Checks"] == "16/16"
+def test_the_findings_show_every_test_and_the_fails(demo_only):
+    at = start("overview", lang="en")
+    t = at.table[0].value
+    assert set(t.index[t["Result"].str.contains("FAIL")]) == {"T2", "C4", "P2"} and set(t.index[t["Result"].str.contains("Not confirmed")]) == {"S6"}
+    assert list(t.index[:3]) == ["H1", "T1", "T2"] and len(t) == 22 and t.loc["C2a", "Checks"] == "16/16" and t.loc["T2", "Checks"] == "9/11"
+    assert t.loc["H1", "Data"] == "CA_1, holdout" and set(t["Data"][t.index.str.match("[TS]")]) == {"TX_1"}
+    assert all(any(e.value.startswith(f"**{x}:**") for e in at.markdown) for x in ("T2", "S6", "C4", "P2"))
 
 
 def test_missing_data_gives_a_clear_message(tmp_path, monkeypatch):

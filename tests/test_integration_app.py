@@ -32,6 +32,7 @@ def test_findings_table_comes_from_the_saved_results():
     saved = json.loads((REPO_ROOT / "app" / "study_results.json").read_text(encoding="utf-8"))
     assert saved == study_results(default_sources())
     assert {c["id"] for c in saved["criteria"] if not c["passed"]} == {"C4", "P2"}
+    assert {c["id"] for c in saved["audit"]["tests"] if not c["passed"]} == {"T2", "S6"}
 
 
 def windows(sales: np.ndarray, length: int = 28, min_days: int = 14) -> np.ndarray:
